@@ -24,8 +24,17 @@ services:
     name: spesasmart-backend
     runtime: docker
     plan: free
-    dockerfilePath: ./Dockerfile
-    dockerContext: .
+    # Il repository contiene backend/ e SpesaSmart-React/: questo file sta
+    # nella radice (dove Render cerca il Blueprint) e i percorsi partono
+    # da lì. Il frontend va su Vercel, non qui.
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+
+    # Ricostruisce il backend solo quando cambia qualcosa in backend/:
+    # una modifica al solo frontend non lo riavvia.
+    buildFilter:
+      paths:
+        - backend/**
 
     # Render interroga questo indirizzo per sapere se l'applicazione
     # è viva. Senza, la considererebbe guasta e la riavvierebbe.

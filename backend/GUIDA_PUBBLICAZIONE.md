@@ -39,11 +39,23 @@ Il motivo: il backend ha bisogno dell'indirizzo del database, il frontend di que
 
 ## 1. Database e backend su Render
 
-Il file `render.yaml` descrive già tutto. Su Render:
+Il file `render.yaml`, nella **radice del repository** (non in `backend/`), descrive già tutto. Su Render:
 
 1. **New → Blueprint**
-2. Collega il repository
+2. Collega il repository. Se è privato, nella finestra di GitHub dai a Render l'accesso proprio a quel repository.
 3. Render legge `render.yaml` e propone database e servizio: conferma
+
+Non serve impostare una *Root Directory*: `render.yaml` indica già `backend/Dockerfile`, e il backend si ricostruisce solo quando cambia qualcosa in `backend/`.
+
+### Se ripubblichi dopo una prova scaduta
+
+Il database gratuito di Render viene eliminato dopo 30 giorni (più 14 di tolleranza) e i dati non si recuperano. Prima di ricreare il Blueprint:
+
+1. Nel pannello di Render elimina il vecchio Blueprint, il servizio `spesasmart-backend` e il database `spesasmart-db`, se esistono ancora: con gli stessi nomi il nuovo Blueprint andrebbe in conflitto.
+2. Poi segui i passi qui sopra. Il nuovo database parte vuoto: gli account di prova vanno ricreati.
+3. Su Vercel il progetto può restare: se cambia l'indirizzo del backend, aggiorna `VITE_API_URL` e rifai il deploy.
+
+Il database accetta connessioni solo dal backend, nella rete privata di Render (`ipAllowList: []` in `render.yaml`): da un programma sul tuo PC non è raggiungibile, ed è voluto.
 
 Il primo avvio **fallirà**, ed è previsto: mancano ancora le variabili che devi inserire tu.
 
