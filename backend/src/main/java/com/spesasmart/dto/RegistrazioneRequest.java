@@ -21,6 +21,11 @@ public class RegistrazioneRequest {
     @Email(message = "Formato email non valido")
     private String email;
 
+    /** Spazi attorno tolti prima della validazione (vedi LoginRequest). */
+    public void setEmail(String email) {
+        this.email = email != null ? email.trim() : null;
+    }
+
     @NotBlank(message = "La password è obbligatoria")
     @Size(min = 8, max = 100, message = "La password deve avere almeno 8 caratteri")
     private String password;

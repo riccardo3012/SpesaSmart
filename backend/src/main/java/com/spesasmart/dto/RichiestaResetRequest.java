@@ -11,4 +11,9 @@ public class RichiestaResetRequest {
     @NotBlank(message = "L'email è obbligatoria")
     @Email(message = "Formato email non valido")
     private String email;
+
+    /** Spazi attorno tolti prima della validazione (vedi LoginRequest). */
+    public void setEmail(String email) {
+        this.email = email != null ? email.trim() : null;
+    }
 }

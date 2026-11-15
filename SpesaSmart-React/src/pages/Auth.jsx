@@ -31,7 +31,7 @@ function Login({ onLoggato, onVaiRegistra, onVaiRecupero, onBack }) {
     if (pw.length < 1) return setErr(t("err_pw_requisiti"));
     setLoad(true);
     try {
-      const u = await apiLogin({ email, password: pw });
+      const u = await apiLogin({ email: email.trim(), password: pw });
       onLoggato(adattaUtente(u));
     } catch (e) {
       setErr(e.message);
@@ -84,7 +84,7 @@ function Registra({ onRegistrato, onVaiLogin, onBack }) {
       const u = await apiRegistra({
         nome: nome.trim(),
         cognome: cognome.trim(),
-        email,
+        email: email.trim(),
         password: pw,
         confermaPassword: conf,
       });

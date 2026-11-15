@@ -10,7 +10,9 @@ export function iniziali(nome) {
  * Valida formato email
  */
 export function validaEmail(v) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+  // Gli spazi attorno (frequenti con l'autocompletamento del telefono)
+  // non rendono l'email sbagliata: si tolgono prima di inviarla.
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v ?? "").trim());
 }
 
 /**
