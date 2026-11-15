@@ -328,7 +328,9 @@ export function minutiRimanenti() {
 // ─────────────────────────────────────────────────────────────
 // Chiamata HTTP generica con gestione errori
 // ─────────────────────────────────────────────────────────────
-async function richiesta(endpoint, { method = "GET", body, auth = false } = {}) {
+// inSottofondo: chiamate che l'utente non ha chiesto (es. sincronizzazione):
+// non fanno comparire l'avviso "il server si sta avviando".
+async function richiesta(endpoint, { method = "GET", body, auth = false, inSottofondo = false } = {}) {
   const headers = { "Content-Type": "application/json" };
   if (auth) {
     // Prova a rinnovare in automatico se il token è scaduto, invece di
@@ -340,7 +342,7 @@ async function richiesta(endpoint, { method = "GET", body, auth = false } = {}) 
 
   let res;
   try {
-    res = await fetchConAvvisoAttesa(`${BASE_URL}${endpoint}`, {
+    res = await (inSottofondo ? fetch : fetchConAvvisoAttesa)(`${BASE_URL}${endpoint}`, {
       method,
       headers,
       body: body ? JSON.stringify(body) : undefined,
@@ -377,7 +379,12 @@ async function richiesta(endpoint, { method = "GET", body, auth = false } = {}) 
     const messaggio = dati?.messaggio || dati?.campi
       ? (dati.messaggio || Object.values(dati.campi || {})[0])
       : `${traduci("err_generico")} (${res.status})`;
-    throw new Error(messaggio);
+    // Stato e corpo restano disponibili a chi deve distinguere i casi
+    // (es. 409 della sincronizzazione, che porta la copia del server).
+    const errore = new Error(messaggio);
+    errore.status = res.status;
+    errore.dati = dati;
+    throw errore;
   }
 
   return dati;
@@ -681,4 +688,26 @@ export async function apiDisconnettiSessione(sessioneId) {
 /** Disconnette tutti i dispositivi tranne quello in uso. */
 export async function apiDisconnettiAltri() {
   return richiesta("/sessioni/altri", { method: "DELETE", auth: true });
+}
+
+// ─────────────────────────────────────────────────────────────
+// Sincronizzazione tra dispositivi (vedi utils/sincronizzazione.js)
+// ─────────────────────────────────────────────────────────────
+
+/** GET /api/sync → { chiave: { valore, versione, aggiornatoIl } } */
+export async function apiSyncLeggi() {
+  return richiesta("/sync", { auth: true, inSottofondo: true });
+}
+
+/**
+ * PUT /api/sync/{chiave}. In caso di conflitto lancia un errore con
+ * status 409 e in .dati la copia del server ({ valore, versione }).
+ */
+export async function apiSyncSalva(chiave, valore, versioneBase) {
+  return richiesta(`/sync/${encodeURIComponent(chiave)}`, {
+    method: "PUT",
+    body: { valore: valore ?? null, versioneBase: versioneBase ?? null },
+    auth: true,
+    inSottofondo: true,
+  });
 }

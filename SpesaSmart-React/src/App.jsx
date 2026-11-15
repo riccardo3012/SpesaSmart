@@ -131,7 +131,7 @@ export default function App() {
     catch { return null; }
   });
 
-  const [lista, setLista] = usePersistedState("ss_lista", []);
+  const [lista, setLista] = usePersistedState("ss_lista", [], { sincronizza: "lista" });
   const [storia, setStoria] = usePersistedState("ss_storia", []);
   const [preferiti, setPreferiti] = usePersistedState("ss_preferiti", []);
   const [frigoProd, setFrigoProd] = usePersistedState("ss_frigo", []);
