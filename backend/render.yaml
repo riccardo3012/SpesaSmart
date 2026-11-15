@@ -13,6 +13,9 @@ databases:
     databaseName: spesasmart
     user: spesasmart
     plan: free
+    # Nessun indirizzo esterno ammesso: il database risponde solo ai
+    # servizi Render nella stessa rete privata (il backend).
+    ipAllowList: []
     # Il piano gratuito viene eliminato dopo 30 giorni.
     # Adatto a una prova, non a dati che vuoi conservare.
 
