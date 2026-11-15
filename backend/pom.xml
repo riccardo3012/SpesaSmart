@@ -127,39 +127,18 @@
       <scope>test</scope>
     </dependency>
 
-    <!-- Testcontainers: avvia un vero PostgreSQL durante i test, in un
-         contenitore Docker temporaneo. Serve per verificare che le
-         migrazioni Flyway funzionino davvero: H2 non basta perché la
-         sintassi SQL delle migrazioni è specifica di PostgreSQL. -->
+    <!-- PostgreSQL vero dentro i test, senza Docker (funziona anche su
+         Windows): i binari arrivano come normale dipendenza Maven.
+         Usato dai test che devono verificare il database com'è in
+         produzione (migrazioni Flyway, regole ON DELETE). -->
     <dependency>
-      <groupId>org.testcontainers</groupId>
-      <artifactId>testcontainers</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.testcontainers</groupId>
-      <artifactId>postgresql</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.testcontainers</groupId>
-      <artifactId>junit-jupiter</artifactId>
+      <groupId>io.zonky.test</groupId>
+      <artifactId>embedded-postgres</artifactId>
+      <version>2.0.7</version>
       <scope>test</scope>
     </dependency>
 
   </dependencies>
-
-  <dependencyManagement>
-    <dependencies>
-      <dependency>
-        <groupId>org.testcontainers</groupId>
-        <artifactId>testcontainers-bom</artifactId>
-        <version>1.19.7</version>
-        <type>pom</type>
-        <scope>import</scope>
-      </dependency>
-    </dependencies>
-  </dependencyManagement>
 
   <build>
     <plugins>

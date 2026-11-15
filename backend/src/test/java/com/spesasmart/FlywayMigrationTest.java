@@ -6,9 +6,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import com.spesasmart.supporto.PostgresDiProva;
 
 /**
  * Verifica che le migrazioni Flyway siano davvero allineate alle entità
@@ -22,7 +20,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * ignorando e creando le tabelle a modo suo.
  *
  * Qui invece:
- *  1. si avvia un vero PostgreSQL in un contenitore Docker temporaneo
+ *  1. si avvia un vero PostgreSQL (PostgresDiProva, senza Docker)
  *  2. Flyway applica per davvero la migrazione V1 (la stessa sintassi
  *     SQL, gli stessi vincoli, che finirebbero in produzione)
  *  3. Hibernate, con ddl-auto=validate, controlla che ogni entità
@@ -32,12 +30,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * la migrazione corrispondente (o viceversa), QUESTO test fallisce
  * subito, con lo stesso identico errore che si vedrebbe all'avvio in
  * produzione — invece di scoprirlo dopo il rilascio.
- *
- * REQUISITO: serve Docker installato e in esecuzione sulla macchina
- * che fa girare i test. Se Docker non è disponibile, questo singolo
- * test fallisce ma il resto della suite continua normalmente.
  */
-@Testcontainers
 @SpringBootTest
 // "dev" solo per superare il controllo che richiede un profilo esplicito
 // all'avvio (ControlloConfigurazione): qui non c'entra con lo sviluppo,
@@ -47,26 +40,14 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @ActiveProfiles("dev")
 class FlywayMigrationTest {
 
-    @Container
-    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
-            .withDatabaseName("spesasmart_test")
-            .withUsername("test")
-            .withPassword("test");
-
     /**
-     * Punta l'applicazione, solo per questo test, al PostgreSQL del
-     * contenitore invece che al database configurato normalmente.
+     * Punta l'applicazione, solo per questo test, al PostgreSQL di
+     * prova invece che al database configurato normalmente.
      */
     @DynamicPropertySource
     static void configuraDatabase(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", postgres::getJdbcUrl);
-        registry.add("spring.datasource.username", postgres::getUsername);
-        registry.add("spring.datasource.password", postgres::getPassword);
-
-        // Qui Flyway resta attivo (a differenza degli altri test) e
-        // Hibernate si limita a verificare, non a creare nulla di suo.
-        registry.add("spring.flyway.enabled", () -> "true");
-        registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
+        // Flyway attivo e Hibernate in sola verifica, come in produzione.
+        PostgresDiProva.configura(registry);
     }
 
     @Test
