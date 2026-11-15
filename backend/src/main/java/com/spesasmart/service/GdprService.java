@@ -48,6 +48,8 @@ public class GdprService {
     private final MembroGruppoRepository  membriRepo;
     private final GruppoService           gruppoService;
     private final SessioneService         sessioneService;
+    private final SincronizzazioneService sincronizzazione;
+    private final DatoUtenteRepository    datiRepo;
 
     public GdprService(UtenteRepository utenteRepo,
                        CartaFedeltaRepository carteRepo,
@@ -55,7 +57,9 @@ public class GdprService {
                        GruppoRepository gruppiRepo,
                        MembroGruppoRepository membriRepo,
                        GruppoService gruppoService,
-                       SessioneService sessioneService) {
+                       SessioneService sessioneService,
+                       SincronizzazioneService sincronizzazione,
+                       DatoUtenteRepository datiRepo) {
         this.utenteRepo = utenteRepo;
         this.carteRepo  = carteRepo;
         this.prezziRepo = prezziRepo;
@@ -63,6 +67,8 @@ public class GdprService {
         this.membriRepo    = membriRepo;
         this.gruppoService  = gruppoService;
         this.sessioneService = sessioneService;
+        this.sincronizzazione = sincronizzazione;
+        this.datiRepo = datiRepo;
     }
 
     // ══════════════════════════════════════════════════════════
@@ -142,11 +148,15 @@ public class GdprService {
                 .collect(Collectors.toList());
         export.put("prezziContribuiti", prezzi);
 
-        // Nota sui dati che restano solo sul dispositivo
+        // Copie sincronizzate tra i dispositivi (lista, frigo, preferiti...)
+        Map<String, Object> sincronizzati = new LinkedHashMap<>();
+        sincronizzazione.tutti(utente).forEach((chiave, copia) -> sincronizzati.put(chiave, copia.valore()));
+        export.put("datiSincronizzati", sincronizzati);
+
         export.put("notaDatiLocali",
-            "Lista della spesa, frigo, preferiti, storico e piano spesa sono salvati " +
-            "solo sul tuo dispositivo e non sui nostri server. Puoi cancellarli " +
-            "svuotando i dati dell'app dal browser.");
+            "Lista della spesa, frigo, preferiti, storico e piano spesa sono salvati sul tuo " +
+            "dispositivo; se hai effettuato l'accesso, una copia è conservata sui nostri server " +
+            "per sincronizzarli tra i tuoi dispositivi (vedi datiSincronizzati).");
 
         log.info("Esportazione dati richiesta dall'utente id={}", utente.getId());
         return export;
@@ -195,6 +205,11 @@ public class GdprService {
             membriRepo.findByGruppoAndUtente(g, utente).ifPresent(membriRepo::delete);
             gruppoService.rimuoviUtenteDalGruppo(g, id);
         }
+
+        // 3b. Elimina le copie sincronizzate dei dati personali.
+        // Lo farebbe anche ON DELETE CASCADE (V8), ma esplicito non dipende
+        // dal database.
+        datiRepo.eliminaDiUtente(utente);
 
         // 4. Revoca i token di sessione
         // Chiude sessioni E token insieme: prima venivano eliminati
