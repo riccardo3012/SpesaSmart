@@ -1,7 +1,7 @@
 // Schede informative dei prodotti: valori nutrizionali, conservazione,
 // durata, stagionalità e fonti. Generato da SpesaSmart_catalogo_prodotti.xlsx:
-// per modificare i contenuti aggiorna l'Excel e rigenera questo file,
-// invece di correggerlo a mano.
+// per modificare i contenuti aggiorna l'Excel e rigenera questo file
+// (npm run schede), invece di correggerlo a mano.
 //
 // La chiave è l'id del prodotto in categorie.js. Una riga dell'Excel può
 // valere per più prodotti (es. Uva → uva_bianca e uva_nera).

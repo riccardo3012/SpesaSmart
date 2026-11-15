@@ -24,6 +24,17 @@ Poi apri il browser su **http://localhost:5173**
 | `npm run dev` | Avvia in sviluppo (hot reload) |
 | `npm run build` | Crea la versione di produzione in `dist/` |
 | `npm run preview` | Anteprima della build di produzione |
+| `npm run valida` | Controlla catalogo e schede (parte da solo prima di ogni build) |
+| `npm run schede` | Rigenera `src/data/schede.js` da `dati/SpesaSmart_catalogo_prodotti.xlsx` |
+
+### Aggiornare le schede prodotto
+1. Sostituisci `dati/SpesaSmart_catalogo_prodotti.xlsx` con l'Excel aggiornato
+   (oppure indica il percorso: `npm run schede -- C:\percorso\file.xlsx`).
+2. Lancia `npm run schede`: rigenera `src/data/schede.js` e avvia il controllo.
+3. Se segnala prodotti "nuovo: …" mancanti, aggiungi in `src/data/categorie.js`
+   le righe che propone e rilancia. Se trova errori, `schede.js` non viene toccato.
+
+Non modificare `schede.js` a mano: alla rigenerazione le modifiche andrebbero perse.
 
 ## 📁 Struttura
 

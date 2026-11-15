@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "valida": "node scripts/valida-catalogo.mjs",
+    "schede": "node scripts/genera-schede.mjs",
     "prebuild": "npm run valida",
     "build": "vite build",
     "preview": "vite preview"
