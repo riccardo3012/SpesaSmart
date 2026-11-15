@@ -36,10 +36,11 @@ public class CartaFedelta {
 
     /**
      * Foto della carta come data URL base64.
-     * Può essere lunga: usiamo @Lob per il testo esteso.
+     * Può essere lunga: la colonna è TEXT (senza limite di lunghezza),
+     * come la crea la migrazione V1. Niente @Lob: su PostgreSQL farebbe
+     * aspettare a Hibernate un CLOB e l'avvio fallirebbe in validazione.
      */
-    @Lob
-    @Column(columnDefinition = "CLOB")
+    @Column(columnDefinition = "TEXT")
     private String immagine;
 
     /** Colore per visualizzare la carta nella UI (hex). */

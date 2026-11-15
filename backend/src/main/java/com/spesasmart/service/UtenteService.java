@@ -12,6 +12,7 @@ import com.spesasmart.security.JwtService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -59,7 +60,10 @@ public class UtenteService implements UserDetailsService {
                          RefreshTokenRepository refreshRepo,
                          PasswordEncoder passwordEncoder,
                          JwtService jwtService,
-                         AuthenticationManager authManager,
+                         // @Lazy: l'AuthenticationManager usa questo stesso servizio
+                         // (come UserDetailsService) per caricare gli utenti. Senza,
+                         // la dipendenza sarebbe circolare e l'app non partirebbe.
+                         @Lazy AuthenticationManager authManager,
                          EmailService emailService,
                          SessioneService sessioneService) {
         this.utenteRepo      = utenteRepo;

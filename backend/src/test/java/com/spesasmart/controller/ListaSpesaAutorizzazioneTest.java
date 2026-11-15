@@ -7,6 +7,7 @@ import com.spesasmart.model.ListaSpesa;
 import com.spesasmart.model.Ruolo;
 import com.spesasmart.model.Utente;
 import com.spesasmart.repository.ListaSpesaRepository;
+import com.spesasmart.repository.RefreshTokenRepository;
 import com.spesasmart.repository.SessioneRepository;
 import com.spesasmart.repository.UtenteRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,6 +18,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.test.context.support.TestExecutionEvent;
 import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -45,6 +47,7 @@ class ListaSpesaAutorizzazioneTest {
     @Autowired private UtenteRepository     utenteRepo;
     @Autowired private SessioneRepository sessioneRepo;
     @Autowired private ListaSpesaRepository listaRepo;
+    @Autowired private RefreshTokenRepository refreshRepo;
     @Autowired private PasswordEncoder      encoder;
 
     private Utente     proprietario;
@@ -56,6 +59,9 @@ class ListaSpesaAutorizzazioneTest {
         listaRepo.deleteAll();
         // Anche le sessioni: restando, un test troverebbe dispositivi
         // collegati creati da quello precedente.
+        // I refresh token (lasciati da altri test) puntano agli utenti:
+        // vanno cancellati prima, o la cancellazione degli utenti fallisce.
+        refreshRepo.deleteAll();
         sessioneRepo.deleteAll();
         utenteRepo.deleteAll();
 
@@ -83,7 +89,7 @@ class ListaSpesaAutorizzazioneTest {
 
     @Test
     @DisplayName("Il proprietario può leggere la propria lista")
-    @WithUserDetails("proprietario@test.it")
+    @WithUserDetails(value = "proprietario@test.it", setupBefore = TestExecutionEvent.TEST_EXECUTION)
     void proprietarioLeggeLaSuaLista() throws Exception {
         mockMvc.perform(get("/api/liste/" + listaDelProprietario.getId()))
                .andExpect(status().isOk())
@@ -92,7 +98,7 @@ class ListaSpesaAutorizzazioneTest {
 
     @Test
     @DisplayName("Un estraneo NON può leggere la lista di un altro")
-    @WithUserDetails("estraneo@test.it")
+    @WithUserDetails(value = "estraneo@test.it", setupBefore = TestExecutionEvent.TEST_EXECUTION)
     void estraneoNonLeggeListaAltrui() throws Exception {
         // Si risponde "non trovata" invece di "vietata": così non si
         // rivela nemmeno quali liste esistono nel sistema.
@@ -102,7 +108,7 @@ class ListaSpesaAutorizzazioneTest {
 
     @Test
     @DisplayName("L'elenco mostra solo le proprie liste")
-    @WithUserDetails("estraneo@test.it")
+    @WithUserDetails(value = "estraneo@test.it", setupBefore = TestExecutionEvent.TEST_EXECUTION)
     void elencoContieneSoloLeProprieListe() throws Exception {
         mockMvc.perform(get("/api/liste"))
                .andExpect(status().isOk())
@@ -113,7 +119,7 @@ class ListaSpesaAutorizzazioneTest {
 
     @Test
     @DisplayName("Un estraneo NON può aggiungere voci alla lista di un altro")
-    @WithUserDetails("estraneo@test.it")
+    @WithUserDetails(value = "estraneo@test.it", setupBefore = TestExecutionEvent.TEST_EXECUTION)
     void estraneoNonAggiungeVociAListaAltrui() throws Exception {
         AggiungiVoceRequest req = new AggiungiVoceRequest();
         req.setNomeLibero("Latte");
@@ -127,7 +133,7 @@ class ListaSpesaAutorizzazioneTest {
 
     @Test
     @DisplayName("Un estraneo NON può eliminare la lista di un altro")
-    @WithUserDetails("estraneo@test.it")
+    @WithUserDetails(value = "estraneo@test.it", setupBefore = TestExecutionEvent.TEST_EXECUTION)
     void estraneoNonEliminaListaAltrui() throws Exception {
         mockMvc.perform(delete("/api/liste/" + listaDelProprietario.getId()))
                .andExpect(status().isNotFound());
@@ -142,7 +148,7 @@ class ListaSpesaAutorizzazioneTest {
 
     @Test
     @DisplayName("Il proprietario di una nuova lista è chi la crea, non chi lo dichiara")
-    @WithUserDetails("estraneo@test.it")
+    @WithUserDetails(value = "estraneo@test.it", setupBefore = TestExecutionEvent.TEST_EXECUTION)
     void proprietarioDecisoDalServer() throws Exception {
         NuovaListaRequest req = new NuovaListaRequest();
         req.setNomeLista("Lista di prova");

@@ -61,18 +61,16 @@ public class SecurityConfig {
     @Value("${app.cors.allowed-origins}")
     private String[] allowedOrigins;
 
-    private final JwtAuthFilter      jwtAuthFilter;
-    private final UserDetailsService userDetailsService;
-
     /** Serve a sapere se siamo in sviluppo: alcune regole valgono solo lì. */
-    private final Environment        ambiente;
+    private final Environment ambiente;
 
-    public SecurityConfig(JwtAuthFilter jwtAuthFilter,
-                          UserDetailsService userDetailsService,
-                          Environment ambiente) {
-        this.jwtAuthFilter      = jwtAuthFilter;
-        this.userDetailsService = userDetailsService;
-        this.ambiente           = ambiente;
+    // JwtAuthFilter e UserDetailsService arrivano come parametri dei singoli
+    // @Bean, non nel costruttore: UtenteService ha bisogno del PasswordEncoder
+    // definito qui, e se questa classe dipendesse a sua volta da UtenteService
+    // (direttamente o tramite JwtAuthFilter) l'applicazione non si avvierebbe
+    // per una dipendenza circolare.
+    public SecurityConfig(Environment ambiente) {
+        this.ambiente = ambiente;
     }
 
     // ── Password encoder ──────────────────────────────────────────────────────
@@ -83,10 +81,11 @@ public class SecurityConfig {
 
     // ── Authentication provider ───────────────────────────────────────────────
     @Bean
-    public AuthenticationProvider authenticationProvider() {
+    public AuthenticationProvider authenticationProvider(UserDetailsService userDetailsService,
+                                                         PasswordEncoder passwordEncoder) {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
         provider.setUserDetailsService(userDetailsService);
-        provider.setPasswordEncoder(passwordEncoder());
+        provider.setPasswordEncoder(passwordEncoder);
         return provider;
     }
 
@@ -100,7 +99,9 @@ public class SecurityConfig {
     // ── Security filter chain ─────────────────────────────────────────────────
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
-                                                     GestoreErroriAutenticazione gestoreErrori) throws Exception {
+                                                     GestoreErroriAutenticazione gestoreErrori,
+                                                     JwtAuthFilter jwtAuthFilter,
+                                                     AuthenticationProvider authenticationProvider) throws Exception {
         http
             // Disabilita CSRF (non necessario per API stateless con JWT)
             .csrf(AbstractHttpConfigurer::disable)
@@ -177,7 +178,7 @@ public class SecurityConfig {
             )
 
             // Provider e filtro JWT
-            .authenticationProvider(authenticationProvider())
+            .authenticationProvider(authenticationProvider)
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
 
             // ── Header di sicurezza HTTP ──────────────────────────────────

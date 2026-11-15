@@ -5,6 +5,8 @@ import com.spesasmart.dto.LoginRequest;
 import com.spesasmart.dto.RegistrazioneRequest;
 import com.spesasmart.model.Ruolo;
 import com.spesasmart.model.Utente;
+import com.spesasmart.repository.ListaSpesaRepository;
+import com.spesasmart.repository.RefreshTokenRepository;
 import com.spesasmart.repository.SessioneRepository;
 import com.spesasmart.repository.UtenteRepository;
 import com.spesasmart.security.RateLimitService;
@@ -40,6 +42,8 @@ class AutenticazioneTest {
     @Autowired private ObjectMapper     json;
     @Autowired private UtenteRepository utenteRepo;
     @Autowired private SessioneRepository sessioneRepo;
+    @Autowired private RefreshTokenRepository refreshRepo;
+    @Autowired private ListaSpesaRepository listaRepo;
     @Autowired private PasswordEncoder  encoder;
     @Autowired private RateLimitService rateLimit;
 
@@ -47,6 +51,10 @@ class AutenticazioneTest {
     void pulisci() {
         // Anche le sessioni: restando, un test troverebbe dispositivi
         // collegati creati da quello precedente.
+        // Refresh token e liste (anche di altri test) puntano agli utenti:
+        // vanno cancellati prima, o la cancellazione degli utenti fallisce.
+        refreshRepo.deleteAll();
+        listaRepo.deleteAll();
         sessioneRepo.deleteAll();
         utenteRepo.deleteAll();
         // I contatori dei tentativi vivono in memoria e sopravvivono tra
