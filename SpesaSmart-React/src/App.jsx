@@ -22,6 +22,7 @@ import { ReimpostaPassword } from "./pages/RecuperoPassword";
 import VerificaEmail from "./pages/VerificaEmail";
 import Dispositivi from "./pages/Dispositivi";
 import AvvisoScadenzaPro from "./pages/AvvisoScadenzaPro";
+import AvvisoServerLento from "./pages/AvvisoServerLento";
 import RichiedePro from "./pages/RichiedePro";
 import StoriaSpesa from "./pages/StoriaSpesa";
 import PreferitiPage from "./pages/PreferitiPage";
@@ -561,6 +562,8 @@ export default function App() {
           })}
         </nav>
       )}
+
+      <AvvisoServerLento />
     </div>
   );
 }

@@ -154,12 +154,44 @@ function getRefreshToken() {
 // LO STESSO tentativo di rinnovo, non uno ciascuna.
 let rinnovoInCorso = null;
 
+// ─────────────────────────────────────────────────────────────
+// Avviso di attesa
+//
+// Sul piano gratuito di Render il backend si spegne dopo 15 minuti
+// senza richieste e la prima richiesta successiva può impiegare fino a
+// un minuto. Se una chiamata supera qualche secondo si emette l'evento
+// "spesasmart:server-lento" (detail.attivo = true/false): l'app mostra
+// un avviso, così chi usa il telefono non pensa che sia bloccata.
+// ─────────────────────────────────────────────────────────────
+const SOGLIA_ATTESA_MS = 4000;
+let chiamateLente = 0;
+
+function segnalaAttesa(attivo) {
+  try {
+    window.dispatchEvent(new CustomEvent("spesasmart:server-lento", { detail: { attivo } }));
+  } catch {}
+}
+
+async function fetchConAvvisoAttesa(url, opzioni) {
+  let lenta = false;
+  const timer = setTimeout(() => {
+    lenta = true;
+    if (chiamateLente++ === 0) segnalaAttesa(true);
+  }, SOGLIA_ATTESA_MS);
+  try {
+    return await fetch(url, opzioni);
+  } finally {
+    clearTimeout(timer);
+    if (lenta && --chiamateLente === 0) segnalaAttesa(false);
+  }
+}
+
 /**
  * Esegue il rinnovo vero e proprio.
  * Presuppone che chi chiama abbia già verificato che serva.
  */
 async function eseguiRinnovo(refresh) {
-  const res = await fetch(`${BASE_URL}/auth/refresh`, {
+  const res = await fetchConAvvisoAttesa(`${BASE_URL}/auth/refresh`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ refreshToken: refresh }),
@@ -306,7 +338,7 @@ async function richiesta(endpoint, { method = "GET", body, auth = false } = {}) 
 
   let res;
   try {
-    res = await fetch(`${BASE_URL}${endpoint}`, {
+    res = await fetchConAvvisoAttesa(`${BASE_URL}${endpoint}`, {
       method,
       headers,
       body: body ? JSON.stringify(body) : undefined,

@@ -282,7 +282,7 @@ export const T = {
     err_parolacce: "Il testo inserito contiene parole non consentite.",
     pw_req_titolo: "La password deve contenere:",
     pw_lunghezza: "Almeno 8 caratteri", pw_maiuscola: "Una lettera maiuscola",
-    pw_minuscola: "Una lettera minuscola", pw_numero: "Un numero",
+    pw_minuscola: "Una lettera minuscola", pw_numero: "Un numero", server_lento: "Il server si sta avviando: può volerci fino a un minuto…",
   },
   en: {
     home: "Home", torna_home: "← Back to Home", accedi: "Log in",
@@ -534,7 +534,7 @@ export const T = {
     err_parolacce: "The entered text contains disallowed words.",
     pw_req_titolo: "The password must contain:",
     pw_lunghezza: "At least 8 characters", pw_maiuscola: "An uppercase letter",
-    pw_minuscola: "A lowercase letter", pw_numero: "A number",
+    pw_minuscola: "A lowercase letter", pw_numero: "A number", server_lento: "The server is starting up: this can take up to a minute…",
   },
   fr: {
     home: "Accueil", torna_home: "← Retour à l'accueil", accedi: "Se connecter",
@@ -786,7 +786,7 @@ export const T = {
     err_parolacce: "Le texte saisi contient des mots interdits.",
     pw_req_titolo: "Le mot de passe doit contenir :",
     pw_lunghezza: "Au moins 8 caractères", pw_maiuscola: "Une majuscule",
-    pw_minuscola: "Une minuscule", pw_numero: "Un chiffre",
+    pw_minuscola: "Une minuscule", pw_numero: "Un chiffre", server_lento: "Le serveur démarre : cela peut prendre jusqu'à une minute…",
   },
   es: {
     home: "Inicio", torna_home: "← Volver al inicio", accedi: "Iniciar sesión",
@@ -1038,7 +1038,7 @@ export const T = {
     err_parolacce: "El texto contiene palabras no permitidas.",
     pw_req_titolo: "La contraseña debe contener:",
     pw_lunghezza: "Al menos 8 caracteres", pw_maiuscola: "Una mayúscula",
-    pw_minuscola: "Una minúscula", pw_numero: "Un número",
+    pw_minuscola: "Una minúscula", pw_numero: "Un número", server_lento: "El servidor se está iniciando: puede tardar hasta un minuto…",
   },
   de: {
     home: "Start", torna_home: "← Zurück zur Startseite", accedi: "Anmelden",
@@ -1290,7 +1290,7 @@ export const T = {
     err_parolacce: "Der Text enthält unzulässige Wörter.",
     pw_req_titolo: "Das Passwort muss enthalten:",
     pw_lunghezza: "Mindestens 8 Zeichen", pw_maiuscola: "Einen Großbuchstaben",
-    pw_minuscola: "Einen Kleinbuchstaben", pw_numero: "Eine Zahl",
+    pw_minuscola: "Einen Kleinbuchstaben", pw_numero: "Eine Zahl", server_lento: "Der Server startet: Das kann bis zu einer Minute dauern…",
   },
 };
 
