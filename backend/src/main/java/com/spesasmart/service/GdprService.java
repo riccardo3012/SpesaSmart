@@ -27,6 +27,20 @@ public class GdprService {
     private static final Logger log = LoggerFactory.getLogger(GdprService.class);
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
+    /**
+     * Le date sono salvate nel fuso del server (UTC su Render): si
+     * convertono nell'ora italiana, altrimenti risulterebbero indietro
+     * di 1-2 ore (e a cavallo della mezzanotte, del giorno prima).
+     */
+    private static final java.time.ZoneId ORA_ITALIANA = java.time.ZoneId.of("Europe/Rome");
+
+    private static String formatta(java.time.LocalDateTime quando) {
+        if (quando == null) return null;
+        return quando.atZone(java.time.ZoneId.systemDefault())
+                     .withZoneSameInstant(ORA_ITALIANA)
+                     .format(FMT);
+    }
+
     private final UtenteRepository        utenteRepo;
     private final CartaFedeltaRepository  carteRepo;
     private final PrezzoRepository        prezziRepo;
@@ -66,7 +80,8 @@ public class GdprService {
         // Informazioni sull'esportazione
         Map<String, Object> meta = new LinkedHashMap<>();
         meta.put("applicazione", "SpesaSmart");
-        meta.put("dataEsportazione", java.time.LocalDateTime.now().format(FMT));
+        meta.put("dataEsportazione", formatta(java.time.LocalDateTime.now()));
+        meta.put("fusoOrario", "Ora italiana (Europe/Rome)");
         meta.put("nota", "Questo file contiene tutti i dati personali associati al tuo account.");
         export.put("informazioni", meta);
 
@@ -81,8 +96,8 @@ public class GdprService {
         profilo.put("ruolo", utente.getRuolo() != null ? utente.getRuolo().name() : null);
         profilo.put("emailVerificata", utente.isEmailVerificata());
         profilo.put("accountAttivo", utente.isAttivo());
-        profilo.put("registratoIl", utente.getCreatoIl() != null ? utente.getCreatoIl().format(FMT) : null);
-        profilo.put("ultimoAccesso", utente.getUltimoAccesso() != null ? utente.getUltimoAccesso().format(FMT) : null);
+        profilo.put("registratoIl", formatta(utente.getCreatoIl()));
+        profilo.put("ultimoAccesso", formatta(utente.getUltimoAccesso()));
         // La password non viene mai esportata: è cifrata e non recuperabile
         export.put("profilo", profilo);
 
@@ -93,7 +108,7 @@ public class GdprService {
                     m.put("negozio", c.getNome());
                     m.put("codice", c.getCodice());
                     m.put("haImmagine", c.getImmagine() != null && !c.getImmagine().isBlank());
-                    m.put("aggiuntaIl", c.getCreataIl() != null ? c.getCreataIl().format(FMT) : null);
+                    m.put("aggiuntaIl", formatta(c.getCreataIl()));
                     return m;
                 })
                 .collect(Collectors.toList());
@@ -105,7 +120,7 @@ public class GdprService {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("nome", g.getNome());
                     m.put("sonoIlCreatore", g.getCreatore().getId().equals(utente.getId()));
-                    m.put("creatoIl", g.getCreatoIl() != null ? g.getCreatoIl().format(FMT) : null);
+                    m.put("creatoIl", formatta(g.getCreatoIl()));
                     return m;
                 })
                 .collect(Collectors.toList());
@@ -121,7 +136,7 @@ public class GdprService {
                     m.put("citta", p.getCitta());
                     m.put("prezzo", p.getPrezzo());
                     m.put("unita", p.getUnita());
-                    m.put("inseritoIl", p.getInsertoIl() != null ? p.getInsertoIl().format(FMT) : null);
+                    m.put("inseritoIl", formatta(p.getInsertoIl()));
                     return m;
                 })
                 .collect(Collectors.toList());

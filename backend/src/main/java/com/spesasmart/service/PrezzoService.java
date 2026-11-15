@@ -24,6 +24,20 @@ public class PrezzoService {
 
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
+    /**
+     * Le date sono salvate nel fuso del server (UTC su Render): si
+     * convertono nell'ora italiana, altrimenti risulterebbero indietro
+     * di 1-2 ore (e a cavallo della mezzanotte, del giorno prima).
+     */
+    private static final java.time.ZoneId ORA_ITALIANA = java.time.ZoneId.of("Europe/Rome");
+
+    private static String formatta(java.time.LocalDateTime quando) {
+        if (quando == null) return null;
+        return quando.atZone(java.time.ZoneId.systemDefault())
+                     .withZoneSameInstant(ORA_ITALIANA)
+                     .format(FMT);
+    }
+
     // Quanti inserimenti recenti considerare per la media
     private static final int MAX_PER_MEDIA = 10;
 
@@ -257,7 +271,7 @@ public class PrezzoService {
                 normalizzaUnita(ultimo.getUnita()),
                 riferimento,
                 ultimo.getPrezzo(),
-                ultimo.getInsertoIl().format(FMT),
+                formatta(ultimo.getInsertoIl()),
                 // Quante persone diverse hanno contribuito, non quante
                 // segnalazioni: è il numero che dice davvero quanto
                 // fidarsi del valore mostrato.
