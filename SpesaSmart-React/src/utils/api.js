@@ -1,3 +1,5 @@
+import { traduci } from "./i18n.jsx";
+
 // ═══════════════════════════════════════════════════════════════
 // SERVIZIO API — comunicazione con il backend Spring Boot
 // ═══════════════════════════════════════════════════════════════
@@ -345,10 +347,7 @@ async function richiesta(endpoint, { method = "GET", body, auth = false } = {}) 
     });
   } catch (e) {
     // Errore di rete: backend spento, non raggiungibile, o dispositivo offline
-    throw new Error(
-      "Funzione non disponibile offline. Serve la connessione al server per accedere, " +
-      "gestire le carte fedeltà e i gruppi. Il resto dell'app funziona normalmente."
-    );
+    throw new Error(traduci("err_server_irraggiungibile"));
   }
 
   // Prova a leggere il corpo JSON (può essere assente su 204)
@@ -371,13 +370,13 @@ async function richiesta(endpoint, { method = "GET", body, auth = false } = {}) 
       try {
         window.dispatchEvent(new CustomEvent("spesasmart:sessione-scaduta"));
       } catch {}
-      throw new Error("La sessione è scaduta. Accedi di nuovo.");
+      throw new Error(traduci("err_sessione_scaduta"));
     }
 
     // Il backend restituisce { messaggio: "..." } grazie al GlobalExceptionHandler
     const messaggio = dati?.messaggio || dati?.campi
       ? (dati.messaggio || Object.values(dati.campi || {})[0])
-      : `Errore ${res.status}`;
+      : `${traduci("err_generico")} (${res.status})`;
     throw new Error(messaggio);
   }
 

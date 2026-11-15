@@ -282,7 +282,7 @@ export const T = {
     err_parolacce: "Il testo inserito contiene parole non consentite.",
     pw_req_titolo: "La password deve contenere:",
     pw_lunghezza: "Almeno 8 caratteri", pw_maiuscola: "Una lettera maiuscola",
-    pw_minuscola: "Una lettera minuscola", pw_numero: "Un numero", server_lento: "Il server si sta avviando: può volerci fino a un minuto…",
+    pw_minuscola: "Una lettera minuscola", pw_numero: "Un numero", server_lento: "Il server si sta avviando: può volerci fino a un minuto…", err_server_irraggiungibile: "Server non raggiungibile. Controlla la connessione: accesso, carte fedeltà e gruppi richiedono la rete, il resto dell'app funziona normalmente.", err_sessione_scaduta: "La sessione è scaduta. Accedi di nuovo.", err_generico: "Si è verificato un errore",
   },
   en: {
     home: "Home", torna_home: "← Back to Home", accedi: "Log in",
@@ -534,7 +534,7 @@ export const T = {
     err_parolacce: "The entered text contains disallowed words.",
     pw_req_titolo: "The password must contain:",
     pw_lunghezza: "At least 8 characters", pw_maiuscola: "An uppercase letter",
-    pw_minuscola: "A lowercase letter", pw_numero: "A number", server_lento: "The server is starting up: this can take up to a minute…",
+    pw_minuscola: "A lowercase letter", pw_numero: "A number", server_lento: "The server is starting up: this can take up to a minute…", err_server_irraggiungibile: "Server unreachable. Check your connection: sign-in, loyalty cards and groups need the network, the rest of the app works normally.", err_sessione_scaduta: "Your session has expired. Please sign in again.", err_generico: "Something went wrong",
   },
   fr: {
     home: "Accueil", torna_home: "← Retour à l'accueil", accedi: "Se connecter",
@@ -786,7 +786,7 @@ export const T = {
     err_parolacce: "Le texte saisi contient des mots interdits.",
     pw_req_titolo: "Le mot de passe doit contenir :",
     pw_lunghezza: "Au moins 8 caractères", pw_maiuscola: "Une majuscule",
-    pw_minuscola: "Une minuscule", pw_numero: "Un chiffre", server_lento: "Le serveur démarre : cela peut prendre jusqu'à une minute…",
+    pw_minuscola: "Une minuscule", pw_numero: "Un chiffre", server_lento: "Le serveur démarre : cela peut prendre jusqu'à une minute…", err_server_irraggiungibile: "Serveur injoignable. Vérifiez la connexion : la connexion au compte, les cartes de fidélité et les groupes nécessitent le réseau, le reste de l'appli fonctionne normalement.", err_sessione_scaduta: "Votre session a expiré. Reconnectez-vous.", err_generico: "Une erreur s'est produite",
   },
   es: {
     home: "Inicio", torna_home: "← Volver al inicio", accedi: "Iniciar sesión",
@@ -1038,7 +1038,7 @@ export const T = {
     err_parolacce: "El texto contiene palabras no permitidas.",
     pw_req_titolo: "La contraseña debe contener:",
     pw_lunghezza: "Al menos 8 caracteres", pw_maiuscola: "Una mayúscula",
-    pw_minuscola: "Una minúscula", pw_numero: "Un número", server_lento: "El servidor se está iniciando: puede tardar hasta un minuto…",
+    pw_minuscola: "Una minúscula", pw_numero: "Un número", server_lento: "El servidor se está iniciando: puede tardar hasta un minuto…", err_server_irraggiungibile: "Servidor no disponible. Comprueba la conexión: el acceso, las tarjetas de fidelidad y los grupos necesitan red, el resto de la app funciona con normalidad.", err_sessione_scaduta: "La sesión ha caducado. Vuelve a iniciar sesión.", err_generico: "Se ha producido un error",
   },
   de: {
     home: "Start", torna_home: "← Zurück zur Startseite", accedi: "Anmelden",
@@ -1290,7 +1290,7 @@ export const T = {
     err_parolacce: "Der Text enthält unzulässige Wörter.",
     pw_req_titolo: "Das Passwort muss enthalten:",
     pw_lunghezza: "Mindestens 8 Zeichen", pw_maiuscola: "Einen Großbuchstaben",
-    pw_minuscola: "Einen Kleinbuchstaben", pw_numero: "Eine Zahl", server_lento: "Der Server startet: Das kann bis zu einer Minute dauern…",
+    pw_minuscola: "Einen Kleinbuchstaben", pw_numero: "Eine Zahl", server_lento: "Der Server startet: Das kann bis zu einer Minute dauern…", err_server_irraggiungibile: "Server nicht erreichbar. Prüfe die Verbindung: Anmeldung, Kundenkarten und Gruppen brauchen das Netz, der Rest der App funktioniert normal.", err_sessione_scaduta: "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.", err_generico: "Es ist ein Fehler aufgetreten",
   },
 };
 
@@ -1299,13 +1299,40 @@ export const T = {
 // ═══════════════════════════════════════════════════════════════
 const LinguaContext = createContext();
 
+// La lingua scelta resta sul dispositivo (non dipende dall'utente
+// collegato). Al primo avvio si usa quella del telefono, se supportata.
+const KEY_LINGUA = "ss_lingua";
+
+function linguaIniziale() {
+  try {
+    const salvata = localStorage.getItem(KEY_LINGUA);
+    if (salvata && T[salvata]) return salvata;
+  } catch {}
+  try {
+    const delTelefono = (navigator.language || "").slice(0, 2).toLowerCase();
+    if (T[delTelefono]) return delTelefono;
+  } catch {}
+  return "it";
+}
+
+/**
+ * Traduzione fuori dai componenti React (es. utils/api.js), nella lingua
+ * attiva: quella che LinguaProvider scrive su <html lang>.
+ */
+export function traduci(chiave) {
+  let lingua = "it";
+  try { lingua = document.documentElement.lang || "it"; } catch {}
+  return (T[lingua] && T[lingua][chiave]) || T.it[chiave] || chiave;
+}
+
 export function LinguaProvider({ children }) {
-  const [lingua, setLingua] = useState("it");
+  const [lingua, setLingua] = useState(linguaIniziale);
 
   // Dichiara la lingua nell'HTML: serve allo screen reader per usare
   // la pronuncia corretta, e ai motori di ricerca per capire il contenuto.
   useEffect(() => {
     try { document.documentElement.lang = lingua; } catch {}
+    try { localStorage.setItem(KEY_LINGUA, lingua); } catch {}
   }, [lingua]);
   const t = (chiave) => (T[lingua] && T[lingua][chiave]) || T.it[chiave] || chiave;
   return (
