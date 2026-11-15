@@ -54,3 +54,17 @@ export function testoScadenza(stato, t) {
     ? t("scad_domani")
     : `${t("scad_tra")} ${stato.giorni} ${t("scad_giorni")}`;
 }
+
+/**
+ * Formatta un istante ISO inviato dal server (es. "2026-11-15T10:30:00Z")
+ * come "15/11 11:30" nel fuso orario del dispositivo.
+ * Se il valore non è una data valida lo restituisce così com'è.
+ */
+export function formattaOrario(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return String(iso);
+  return d.toLocaleString(undefined, {
+    day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+  });
+}

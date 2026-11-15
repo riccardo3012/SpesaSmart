@@ -7,6 +7,7 @@ import {
   apiGetFrigoGruppo, apiAggiungiAlFrigoGruppo, apiSegnalaFinito, apiRimuoviDalFrigoGruppo,
   apiGetAttivita, apiSegnaNotificheViste,
 } from "../utils/api";
+import { formattaOrario } from "../utils/helpers";
 
 export default function Gruppi({ utente, onBack, gruppoIniziale = null }) {
   const { t } = useLingua();
@@ -482,7 +483,7 @@ function DettaglioGruppo({ gruppoId, utente, onBack }) {
                     <span className="gruppo-attivita-icona" aria-hidden="true">{icone[a.tipo] || "•"}</span>
                     <div className="gruppo-attivita-testo">
                       <span><strong>{chi}</strong> {t("att_" + a.tipo.toLowerCase())}{a.prodotto ? ` ${a.prodotto}` : ""}</span>
-                      <span className="gruppo-attivita-quando">{a.quando}</span>
+                      <span className="gruppo-attivita-quando">{formattaOrario(a.quando)}</span>
                     </div>
                   </li>
                 );

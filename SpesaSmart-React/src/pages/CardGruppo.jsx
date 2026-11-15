@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useLingua } from "../utils/i18n.jsx";
 import { apiGetGruppi, apiGetListaGruppo, apiGetAttivita } from "../utils/api";
+import { formattaOrario } from "../utils/helpers";
 
 /**
  * Card del gruppo nella Home: cosa sta succedendo nella spesa condivisa.
@@ -90,7 +91,7 @@ export default function CardGruppo({ utente, onApriGruppo, onVaiGruppi }) {
           {recenti.map(a => (
             <li key={a.id}>
               <strong>{a.autoreNome}</strong> {t("att_" + String(a.tipo).toLowerCase())}{a.prodotto ? ` ${a.prodotto}` : ""}
-              {a.quando && <span className="home-gruppo-quando"> · {a.quando}</span>}
+              {a.quando && <span className="home-gruppo-quando"> · {formattaOrario(a.quando)}</span>}
             </li>
           ))}
         </ul>
