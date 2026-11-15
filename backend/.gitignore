@@ -1,0 +1,31 @@
+# Build
+target/
+*.jar
+*.war
+
+# IDE
+.idea/
+*.iml
+*.iws
+.vscode/
+
+# Il Maven wrapper VA incluso nel repository:
+# permette di compilare senza avere Maven installato.
+# (.mvn/, mvnw e mvnw.cmd non vanno esclusi)
+
+# ── SEGRETI: non caricare mai su GitHub ──
+.env
+.env.local
+.env.production
+*.pem
+*.key
+application-local.properties
+secrets.properties
+
+# Log
+*.log
+logs/
+
+# Sistema
+.DS_Store
+Thumbs.db

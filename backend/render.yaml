@@ -1,0 +1,101 @@
+# ═══════════════════════════════════════════════════════════════
+#  Configurazione per Render — ambiente di prova (staging)
+#
+#  Descrive database e backend. Collegando il repository, Render
+#  legge questo file e prepara entrambi.
+#
+#  Le voci con "sync: false" NON stanno qui perché sono segrete:
+#  vanno inserite a mano nel pannello di Render.
+# ═══════════════════════════════════════════════════════════════
+
+databases:
+  - name: spesasmart-db
+    databaseName: spesasmart
+    user: spesasmart
+    plan: free
+    # Il piano gratuito viene eliminato dopo 30 giorni.
+    # Adatto a una prova, non a dati che vuoi conservare.
+
+services:
+  - type: web
+    name: spesasmart-backend
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+
+    # Render interroga questo indirizzo per sapere se l'applicazione
+    # è viva. Senza, la considererebbe guasta e la riavvierebbe.
+    healthCheckPath: /actuator/health
+
+    envVars:
+      # "staging" invece di "prod": stessa severità su segreti e
+      # cifratura, ma la posta può restare spenta. Quando vorrai
+      # attivarla davvero, basta cambiare questo valore in "prod"
+      # e compilare le variabili MAIL_*.
+      - key: SPRING_PROFILES_ACTIVE
+        value: staging
+
+      # ── Database: presi automaticamente da quello creato sopra ──
+      # Queste NON vanno inserite a mano: Render le compila da solo.
+      - key: DB_HOST
+        fromDatabase:
+          name: spesasmart-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: spesasmart-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: spesasmart-db
+          property: database
+      - key: DB_USERNAME
+        fromDatabase:
+          name: spesasmart-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: spesasmart-db
+          property: password
+
+      # Database e applicazione stanno su macchine diverse: la
+      # connessione deve essere cifrata.
+      - key: DB_SSL
+        value: require
+
+      # Chiave per firmare le sessioni: la genera Render, lunga e
+      # casuale. Non deve mai comparire nel repository.
+      - key: JWT_SECRET
+        generateValue: true
+
+      # ── Da inserire a mano nel pannello di Render ──
+      #
+      # Indirizzo del frontend su Vercel (lo avrai dopo il suo primo
+      # deploy). Serve sia per autorizzare le richieste sia per
+      # costruire i collegamenti nelle email.
+      - key: CORS_ORIGINS
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+
+      # Posta: facoltativa in staging.
+      # Lasciandola spenta, recupero password e verifica indirizzo non
+      # funzionano ma tutto il resto sì. I collegamenti NON finiscono
+      # nei log nemmeno qui: quella scorciatoia vale solo in sviluppo.
+      - key: MAIL_ABILITATO
+        value: "false"
+      - key: MAIL_HOST
+        sync: false
+      - key: MAIL_PORT
+        sync: false
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+
+      # Indirizzo interno del servizio di ingresso, per il conteggio
+      # dei tentativi di accesso. Si compila dopo il primo avvio,
+      # leggendolo dai log. Facoltativo in fase di prova.
+      - key: PROXY_FIDATI
+        sync: false

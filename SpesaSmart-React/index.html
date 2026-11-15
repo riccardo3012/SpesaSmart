@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="SpesaSmart - Fare la spesa in modo intelligente" />
+    <title>SpesaSmart 🛒</title>
+
+    <!-- Icone -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <!-- PWA: permette l'installazione sul telefono -->
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#1a6b3a" />
+
+    <!-- iOS: comportamento da app installata -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="SpesaSmart" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+
+    <!-- Registrazione del service worker (funzionamento offline) -->
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("/service-worker.js").catch(function () {
+            // In sviluppo può fallire: non è un problema
+          });
+        });
+      }
+    </script>
+  </body>
+</html>

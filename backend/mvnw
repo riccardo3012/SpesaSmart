@@ -1,0 +1,44 @@
+#!/bin/sh
+# ----------------------------------------------------------------------------
+# Maven Wrapper — permette di compilare il progetto senza avere Maven
+# installato: al primo utilizzo lo scarica automaticamente.
+#
+#   ./mvnw clean install
+#   ./mvnw spring-boot:run
+# ----------------------------------------------------------------------------
+
+MAVEN_PROJECTBASEDIR="$(cd "$(dirname "$0")" && pwd)"
+WRAPPER_JAR="$MAVEN_PROJECTBASEDIR/.mvn/wrapper/maven-wrapper.jar"
+WRAPPER_PROPERTIES="$MAVEN_PROJECTBASEDIR/.mvn/wrapper/maven-wrapper.properties"
+
+# Individua Java
+if [ -n "$JAVA_HOME" ] && [ -x "$JAVA_HOME/bin/java" ]; then
+  JAVACMD="$JAVA_HOME/bin/java"
+else
+  JAVACMD="$(command -v java)"
+fi
+
+if [ ! -x "$JAVACMD" ]; then
+  echo "Errore: Java non trovato. Installa Java 17 o superiore, oppure imposta JAVA_HOME." >&2
+  exit 1
+fi
+
+# Scarica il wrapper se manca
+if [ ! -f "$WRAPPER_JAR" ]; then
+  WRAPPER_URL=$(grep '^wrapperUrl=' "$WRAPPER_PROPERTIES" | cut -d'=' -f2-)
+  echo "Scarico il Maven Wrapper..."
+  mkdir -p "$(dirname "$WRAPPER_JAR")"
+  if command -v curl > /dev/null; then
+    curl -fsSL -o "$WRAPPER_JAR" "$WRAPPER_URL"
+  elif command -v wget > /dev/null; then
+    wget -q -O "$WRAPPER_JAR" "$WRAPPER_URL"
+  else
+    echo "Errore: servono curl o wget per scaricare il wrapper." >&2
+    exit 1
+  fi
+fi
+
+exec "$JAVACMD" \
+  -classpath "$WRAPPER_JAR" \
+  "-Dmaven.multiModuleProjectDirectory=$MAVEN_PROJECTBASEDIR" \
+  org.apache.maven.wrapper.MavenWrapperMain "$@"
