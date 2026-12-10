@@ -32,11 +32,17 @@ public class SincronizzazioneService {
 
     /** Le sole chiavi che l'app può salvare: niente spazio libero illimitato. */
     public static final Set<String> CHIAVI_AMMESSE = Set.of(
-        "lista", "frigo", "storia", "preferiti", "liked", "spesa_presi", "piano_previsioni"
+        "lista", "frigo", "storia", "preferiti", "liked", "spesa_presi", "piano_previsioni",
+        // "Cosa cucino?": piano delle cene e registro di ciò che si è cucinato
+        "piano_pasti", "consumi"
     );
 
-    /** Dimensione massima di un singolo blocco (JSON serializzato). */
-    public static final int MAX_BYTE = 256 * 1024;
+    /**
+     * Dimensione massima di un singolo blocco (JSON serializzato).
+     * 1 MB: la cronologia delle spese è il blocco più grande (circa 3 KB
+     * a spesa, quindi qualche centinaio di spese).
+     */
+    public static final int MAX_BYTE = 1024 * 1024;
 
     private final DatoUtenteRepository repo;
     private final ObjectMapper mapper;

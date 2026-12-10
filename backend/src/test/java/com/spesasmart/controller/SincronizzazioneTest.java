@@ -2,6 +2,7 @@ package com.spesasmart.controller;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.spesasmart.service.SincronizzazioneService;
 import com.spesasmart.model.Ruolo;
 import com.spesasmart.model.Utente;
 import com.spesasmart.repository.*;
@@ -209,6 +210,16 @@ class SincronizzazioneTest {
     }
 
     @Test
+    @DisplayName("Le chiavi di \"Cosa cucino?\" (piano pasti e consumi) sono ammesse")
+    void chiaviCosaCucino() throws Exception {
+        salva(telefonoAnna, "piano_pasti", "{\"2026-12-14\":{\"cena\":{\"ricettaId\":\"R001\",\"fissato\":false,\"fatto\":false}}}", null)
+            .andExpect(status().isOk());
+        salva(telefonoAnna, "consumi", "[{\"data\":\"2026-12-14\",\"ricettaId\":\"R001\",\"alimenti\":[\"Uova\"],\"salvati\":1}]", null)
+            .andExpect(status().isOk());
+        assertEquals(2, datiRepo.count());
+    }
+
+    @Test
     @DisplayName("Valore mancante: rifiutato")
     void valoreMancante() throws Exception {
         mockMvc.perform(put("/api/sync/lista")
@@ -221,7 +232,7 @@ class SincronizzazioneTest {
     @Test
     @DisplayName("Dati troppo grandi: 413")
     void troppoGrande() throws Exception {
-        String enorme = "\"" + "x".repeat(300 * 1024) + "\"";
+        String enorme = "\"" + "x".repeat(SincronizzazioneService.MAX_BYTE) + "\"";
         salva(telefonoAnna, "storia", enorme, null).andExpect(status().isPayloadTooLarge());
         assertEquals(0, datiRepo.count());
     }

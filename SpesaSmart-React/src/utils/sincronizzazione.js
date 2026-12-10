@@ -17,46 +17,9 @@ const RITARDO_INVIO_MS = 1500;
 const VALIDITA_LETTURA_MS = 3000;
 const TENTATIVI_MASSIMI = 3;
 
-// ── Utilità ────────────────────────────────────────────────────
-
-export const uguali = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-
-const chiaveVoce = (v) => (v && typeof v === "object" && v.id != null ? `id:${v.id}` : `json:${JSON.stringify(v)}`);
-
-/**
- * Unisce le modifiche di due dispositivi.
- *
- * @param base   valore comune da cui sono partiti entrambi (null se nessuno)
- * @param locale valore su questo dispositivo
- * @param server valore sul server
- *
- * Per le liste (array di voci con id), voce per voce:
- *  - aggiunta da uno solo          → resta
- *  - tolta da uno, non toccata dall'altro → sparisce
- *  - modificata da uno solo        → vince la modifica
- *  - modificata da entrambi        → vince questo dispositivo
- * Per gli altri valori vince questo dispositivo, se l'ha cambiato.
- */
-export function unisci(base, locale, server) {
-  if (!Array.isArray(locale) || !Array.isArray(server)) {
-    return uguali(locale, base) ? server : locale;
-  }
-  const mappa = (arr) => new Map((Array.isArray(arr) ? arr : []).map((v) => [chiaveVoce(v), v]));
-  const B = mappa(base), L = mappa(locale), S = mappa(server);
-
-  const risultato = [];
-  const tieni = (k) => {
-    const inB = B.has(k), inL = L.has(k), inS = S.has(k);
-    if (inL && inS) return uguali(L.get(k), B.get(k)) ? S.get(k) : L.get(k);
-    if (inL) return inB && uguali(L.get(k), B.get(k)) ? undefined : L.get(k); // tolta dal server?
-    if (inS) return inB && uguali(S.get(k), B.get(k)) ? undefined : S.get(k); // tolta da noi?
-    return undefined;
-  };
-  // Ordine: quello del server, poi le aggiunte di questo dispositivo.
-  for (const k of S.keys()) { const v = tieni(k); if (v !== undefined) risultato.push(v); }
-  for (const k of L.keys()) { if (!S.has(k)) { const v = tieni(k); if (v !== undefined) risultato.push(v); } }
-  return risultato;
-}
+// L'unione delle modifiche sta in unione.js (senza dipendenze, provata con npm test).
+import { uguali, unisci } from "./unione.js";
+export { uguali, unisci };
 
 // ── Stato di sincronizzazione sul dispositivo ──────────────────
 

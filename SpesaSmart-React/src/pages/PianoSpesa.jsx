@@ -26,7 +26,7 @@ function formatData(d) {
 export default function PianoSpesa({ storia = [], onBack }) {
   const { t } = useLingua();
   // previsioni: mappa { "chiaveSettimana": { lun: 30, mer: 20, ... } }
-  const [previsioni, setPrevisioni] = usePersistedState("ss_piano_previsioni", {});
+  const [previsioni, setPrevisioni] = usePersistedState("ss_piano_previsioni", {}, { sincronizza: "piano_previsioni" });
   const [settimanaSel, setSettimanaSel] = useState(() => chiaveSettimana(new Date()));
   const [giornoAperto, setGiornoAperto] = useState(null);
   const [valoreTemp, setValoreTemp] = useState("");

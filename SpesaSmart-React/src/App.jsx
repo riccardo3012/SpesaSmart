@@ -133,20 +133,20 @@ export default function App() {
   });
 
   const [lista, setLista] = usePersistedState("ss_lista", [], { sincronizza: "lista" });
-  const [storia, setStoria] = usePersistedState("ss_storia", []);
-  const [preferiti, setPreferiti] = usePersistedState("ss_preferiti", []);
-  const [frigoProd, setFrigoProd] = usePersistedState("ss_frigo", []);
+  const [storia, setStoria] = usePersistedState("ss_storia", [], { sincronizza: "storia" });
+  const [preferiti, setPreferiti] = usePersistedState("ss_preferiti", [], { sincronizza: "preferiti" });
+  const [frigoProd, setFrigoProd] = usePersistedState("ss_frigo", [], { sincronizza: "frigo" });
   const [utente, setUtente] = useState(() => {
     // All'avvio ripristina l'utente se la sessione salvata è ancora valida.
     // La conversione passa dalla funzione condivisa: prima era copiata qui
     // a mano e col tempo aveva smesso di combaciare con quella di Auth.jsx.
     return adattaUtente(getUtenteSalvato());
   });
-  const [liked, setLiked] = usePersistedState("ss_liked", []);
+  const [liked, setLiked] = usePersistedState("ss_liked", [], { sincronizza: "liked" });
   // Spesa in corso: id dei prodotti già presi, oppure null se non c'è una
   // spesa avviata. Salvata sul dispositivo così uscire dalla schermata (o
   // chiudere l'app) non fa perdere i progressi, e la Home può mostrarli.
-  const [presiSpesa, setPresiSpesa] = usePersistedState("ss_spesa_presi", null);
+  const [presiSpesa, setPresiSpesa] = usePersistedState("ss_spesa_presi", null, { sincronizza: "spesa_presi" });
   // Gruppo da aprire subito quando si arriva dalla card della Home
   const [gruppoDaAprire, setGruppoDaAprire] = useState(null);
 

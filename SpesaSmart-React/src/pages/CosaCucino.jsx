@@ -19,8 +19,8 @@ export default function CosaCucino({ frigo, setFrigo, lista, onAggiungiLista, on
   const [vista, setVista] = useState("stasera");    // "stasera" | "settimana"
   const [aperta, setAperta] = useState(null);       // { ricettaId, data } della ricetta aperta nel dettaglio
   const [messaggio, setMessaggio] = useState("");
-  const [, setConsumi] = usePersistedState("ss_consumi", []);
-  const [piano, setPiano] = usePersistedState("ss_piano_pasti", {});
+  const [, setConsumi] = usePersistedState("ss_consumi", [], { sincronizza: "consumi" });
+  const [piano, setPiano] = usePersistedState("ss_piano_pasti", {}, { sincronizza: "piano_pasti" });
   const oggiIso = isoDaData(new Date());
 
   // I giorni passati del piano si eliminano all'apertura
