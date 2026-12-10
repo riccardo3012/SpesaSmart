@@ -28,6 +28,7 @@ import StoriaSpesa from "./pages/StoriaSpesa";
 import PreferitiPage from "./pages/PreferitiPage";
 import NotificheScadenze from "./pages/NotificheScadenze";
 import SpesaPersonale from "./pages/SpesaPersonale";
+import CosaCucino from "./pages/CosaCucino";
 import Auth from "./pages/Auth";
 import "./App.css";
 
@@ -512,7 +513,8 @@ export default function App() {
         )}
         {page === "cat" && cat && <CategoriaDettaglio categoria={cat} onBack={() => naviga("home")} onAggiungi={aggiungiLista} onRimuovi={rimuoviLista} onProdottoClick={navigaProd} listaSpesa={lista} preferiti={preferiti} togglePreferito={togglePreferito} />}
         {page === "prod" && prodotto && cat && <DettaglioProdotto prodotto={prodotto} categoria={cat} onBack={() => setPage("cat")} onAggiungi={aggiungiLista} onRimuovi={rimuoviLista} listaSpesa={lista} utente={utente} onLikeCommento={gestisciLike} preferiti={preferiti} togglePreferito={togglePreferito} />}
-        {page === "sp" && <SpesaPersonale onBack={() => naviga("home")} frigoProdotti={frigoProd} setFrigoProdotti={setFrigoProd} onAggiungiALista={aggiungiDaFrigo} listaSpesa={lista} />}
+        {page === "sp" && <SpesaPersonale onBack={() => naviga("home")} frigoProdotti={frigoProd} setFrigoProdotti={setFrigoProd} onAggiungiALista={aggiungiDaFrigo} listaSpesa={lista} onVaiCucina={() => naviga("cucina")} />}
+        {page === "cucina" && <CosaCucino onBack={() => naviga("home")} onVaiFrigo={() => naviga("sp")} frigo={frigoProd} setFrigo={setFrigoProd} lista={lista} onAggiungiLista={aggiungiLista} onAggiungiLibero={aggiungiDaFrigo} />}
         {page === "lista" && <ListaSpesa lista={lista} setLista={setLista} onIniziaSpesa={iniziaSpesa} onBack={() => naviga("home")} onVaiStoria={() => naviga("storia")} utente={utente} />}
         {page === "spesa-corso" && <SpesaInCorso lista={lista} presi={presiSpesa ?? []} setPresi={agg => setPresiSpesa(prev => typeof agg === "function" ? agg(prev ?? []) : agg)} onFine={(presi, costo) => { storicizzaLista(lista, presi, costo); setLista([]); setPresiSpesa(null); naviga("storia"); }} onAnnulla={() => { setPresiSpesa(null); naviga("lista"); }} />}
         {page === "storia" && <StoriaSpesa storia={storia} setStoria={setStoria} onBack={() => naviga("home")} onVaiLista={() => naviga("lista")} onVaiScadenze={() => naviga("notifiche")} />}
@@ -540,7 +542,7 @@ export default function App() {
           {[
             { id: "home",   icona: "🏠", label: t("nav_home"),   pagine: ["home", "cat", "prod"], vai: () => naviga("home") },
             { id: "lista",  icona: "📋", label: t("nav_lista"),  pagine: ["lista", "spesa-corso"], vai: () => naviga("lista"), badge: lista.length },
-            { id: "frigo",  icona: "🧊", label: t("nav_frigo"),  pagine: ["sp", "notifiche"], vai: () => naviga("sp"), badge: scadutiUrgenti, allerta: true },
+            { id: "frigo",  icona: "🧊", label: t("nav_frigo"),  pagine: ["sp", "cucina", "notifiche"], vai: () => naviga("sp"), badge: scadutiUrgenti, allerta: true },
             { id: "gruppi", icona: "👥", label: t("nav_gruppi"), pagine: ["gruppi"], vai: () => { setGruppoDaAprire(null); naviga("gruppi"); } },
           ].map(v => {
             const attiva = v.pagine.includes(page);

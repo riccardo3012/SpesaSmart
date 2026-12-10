@@ -10,7 +10,9 @@
     "schede": "node scripts/genera-schede.mjs",
     "prebuild": "npm run valida",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "ricette": "node scripts/genera-ricette.mjs",
+    "test": "node --test"
   },
   "dependencies": {
     "react": "18.2.0",

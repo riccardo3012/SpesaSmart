@@ -171,7 +171,7 @@ export function cancellaDatiLocali(utenteId = null) {
   const uid = utenteId || idUtenteCorrente();
   const chiavi = [
     "ss_lista", "ss_casa", "ss_storia", "ss_preferiti", "ss_frigo", "ss_spesa_presi",
-    "ss_liked", "ss_piano_previsioni", "ss_colore_banner", "ss_citta",
+    "ss_liked", "ss_piano_previsioni", "ss_consumi", "ss_colore_banner", "ss_citta",
   ];
   chiavi.forEach(k => {
     try { localStorage.removeItem(`${k}__u${uid}`); } catch {}

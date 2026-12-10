@@ -2058,3 +2058,61 @@ h2.sidebar-gruppo-titolo { margin: 0 0 6px; }
 .avviso-server-lento-rotella { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: avviso-server-gira .8s linear infinite; }
 @keyframes avviso-server-gira { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .avviso-server-lento-rotella { animation: none; } }
+
+/* ── Cosa cucino? ───────────────────────────────────────────── */
+.cc-schede { margin-bottom: 14px; }
+.cc-schede .piano-tab { min-height: 44px; }
+.cc-header { background: linear-gradient(135deg, var(--orange-light), var(--surface)); }
+.cc-messaggio { min-height: 20px; font-size: 14px; font-weight: 700; color: var(--green-dark); margin: 0 4px 8px; }
+.cc-messaggio:empty { min-height: 0; margin: 0; }
+.cc-nota { font-size: 13px; color: var(--text-muted); margin: 0 4px 12px; }
+.cc-filtri { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.cc-lista { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
+.cc-card { background: var(--surface); border: 2px solid var(--border); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow-sm); }
+.cc-card-testa { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.cc-card-nome { font-family: 'Lora', serif; font-size: 18px; font-weight: 600; color: var(--text); }
+.cc-badge { background: var(--green-light); color: var(--green-dark); border: 1px solid var(--green-mid); border-radius: 20px; padding: 3px 10px; font-size: 12.5px; font-weight: 800; white-space: nowrap; }
+.cc-card-meta { font-size: 13px; color: var(--text-soft); margin: 4px 0 10px; }
+.cc-riga { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; margin-bottom: 8px; font-size: 14px; }
+.cc-etichetta { font-weight: 800; color: var(--text-soft); }
+.cc-alimenti { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.cc-alimento { background: var(--bg); border: 1px solid var(--border); border-radius: 16px; padding: 3px 10px; font-size: 13.5px; }
+.cc-alimento--scade { background: var(--orange-light); border-color: var(--orange); color: #8a4200; font-weight: 700; }
+.cc-alimento--manca { background: #fff0f0; border-color: #f2c4c4; }
+.cc-card-azioni { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.cc-btn { min-height: 44px; padding: 10px 16px; border-radius: var(--radius-sm); font-size: 15px; font-weight: 800; color: var(--green-dark); background: var(--surface); border: 2px solid var(--green-mid); flex: 1 1 auto; }
+.cc-btn:hover:not(:disabled) { background: var(--green-light); }
+.cc-btn--pieno { background: var(--green); color: #fff; border-color: var(--green); }
+.cc-btn--pieno:hover:not(:disabled) { background: var(--green-dark); }
+.cc-btn:disabled { color: var(--text-muted); border-color: var(--border); background: var(--bg); cursor: default; }
+.cc-vuoto, .cc-nessuna { text-align: center; padding: 24px 16px; background: var(--surface); border: 2px dashed var(--green-mid); border-radius: var(--radius); margin-bottom: 14px; }
+.cc-vuoto-icona { font-size: 44px; margin-bottom: 8px; }
+.cc-vuoto-titolo { font-family: 'Lora', serif; font-size: 18px; font-weight: 600; margin-bottom: 6px; }
+.cc-vuoto-testo { font-size: 14px; color: var(--text-soft); margin-bottom: 14px; line-height: 1.5; }
+.cc-nessuna .cc-vuoto-testo { margin-bottom: 0; }
+.cc-sezione { background: var(--surface); border: 2px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
+.cc-sezione-testa { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.cc-sezione-titolo { font-family: 'Lora', serif; font-size: 17px; font-weight: 600; margin-bottom: 6px; }
+.cc-porzioni { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 14px; }
+.cc-tondo { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--green-mid); background: var(--surface); color: var(--green-dark); font-size: 22px; font-weight: 900; }
+.cc-tondo:disabled { color: var(--text-muted); border-color: var(--border); }
+.cc-gruppo { font-size: 14px; font-weight: 800; margin: 12px 0 4px; color: var(--text-soft); }
+.cc-gruppo--ok { color: var(--green-dark); }
+.cc-gruppo--manca { color: var(--red); }
+.cc-ingredienti { list-style: none; padding: 0; margin: 0; }
+.cc-ingredienti--opz { opacity: .75; margin-top: 4px; }
+.cc-ing { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 14.5px; }
+.cc-ing:last-child { border-bottom: none; }
+.cc-ing-qta { color: var(--text-soft); white-space: nowrap; font-weight: 700; }
+.cc-ing-opz { color: var(--text-muted); font-size: 13px; }
+.cc-ing-scade { color: #8a4200; font-weight: 700; font-size: 13px; }
+.cc-passi { list-style: decimal; padding-left: 22px; margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.5; }
+.cc-nota-box p { font-size: 14.5px; line-height: 1.5; color: var(--text-soft); }
+.cc-fonte { margin: 4px 4px 12px; font-size: 14px; }
+.cc-fonte a { color: var(--green-dark); font-weight: 700; }
+.cc-azioni-fisse { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.cc-spunte { list-style: none; padding: 0; margin: 0 0 18px; text-align: left; }
+.cc-spunta { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 6px; font-size: 15px; font-weight: 700; border-bottom: 1px solid var(--border); cursor: pointer; }
+.cc-spunta input { width: 22px; height: 22px; accent-color: var(--green); }
+.cc-btn-conferma { background: var(--green); }
+.cc-btn-conferma:hover { background: var(--green-dark); }

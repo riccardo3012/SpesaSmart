@@ -1,4 +1,4 @@
-// Validazione del catalogo prodotti e delle schede informative.
+// Validazione del catalogo prodotti, delle schede informative e del ricettario.
 //
 // Si avvia da solo prima di ogni build (script "prebuild" in package.json),
 // quindi anche su Vercel: se il catalogo contiene un errore, la pubblicazione
@@ -11,6 +11,7 @@
 
 import { CATEGORIE } from "../src/data/categorie.js";
 import { SCHEDE_PRODOTTO } from "../src/data/schede.js";
+import { RICETTE } from "../src/data/ricette.js";
 
 const errori = [];
 const avvisi = [];
@@ -91,6 +92,57 @@ for (const [id, s] of Object.entries(SCHEDE_PRODOTTO)) {
   }
 }
 
+// ── 3. Ricettario ──────────────────────────────────────────────
+// Valori ammessi: gli stessi dei menu a tendina di SpesaSmart_ricette.xlsx.
+const PORTATE = ["primo", "secondo", "piatto unico", "contorno", "antipasto", "dolce", "colazione"];
+const DIFFICOLTA = ["facile", "media", "impegnativa"];
+const RUOLI = ["principale", "opzionale", "dispensa"];
+const UNITA = ["g", "kg", "ml", "l", "pz", "cucchiaio", "cucchiaino", "spicchio", "fetta", "q.b."];
+
+const idRicette = new Set();
+const prodottiUsati = new Set();
+
+for (const [i, r] of RICETTE.entries()) {
+  const dove = `ricetta ${r.id || `n. ${i + 1} (senza id)`}`;
+  if (!r.id) err(dove, "id mancante");
+  else if (idRicette.has(r.id)) err(dove, "id duplicato");
+  idRicette.add(r.id);
+
+  if (!r.nome?.trim()) err(dove, "nome mancante");
+  if (!PORTATE.includes(r.portata)) err(dove, `portata "${r.portata}" non ammessa (${PORTATE.join(", ")})`);
+  if (!DIFFICOLTA.includes(r.difficolta)) err(dove, `difficoltà "${r.difficolta}" non ammessa (${DIFFICOLTA.join(", ")})`);
+  if (!Number.isInteger(r.tempoMin) || r.tempoMin <= 0) err(dove, "tempo_min deve essere un numero intero di minuti");
+  if (!Number.isInteger(r.porzioni) || r.porzioni <= 0) err(dove, "porzioni deve essere un numero intero");
+  if (!Array.isArray(r.passi) || r.passi.length === 0) err(dove, "nessun passo nel procedimento");
+  if (r.fonte) {
+    try { if (new URL(r.fonte).protocol !== "https:") err(dove, `fonte non https: ${r.fonte}`); }
+    catch { err(dove, `fonte non è un URL valido: ${r.fonte}`); }
+  }
+
+  const ingredienti = r.ingredienti ?? [];
+  if (ingredienti.length === 0) err(dove, "nessun ingrediente");
+  const visti = new Set();
+  for (const ing of ingredienti) {
+    const chi = ing.codice || ing.nomeLibero || ing.nome || "(ingrediente senza nome)";
+    if (ing.codice && ing.nomeLibero) err(dove, `"${chi}" ha sia il codice sia il nome libero: usa solo uno dei due`);
+    else if (!ing.codice && !ing.nome?.trim()) err(dove, "un ingrediente non ha né codice né nome libero");
+    if (ing.codice) {
+      if (!prodotti.has(ing.codice)) err(dove, `codice ingrediente "${ing.codice}" non esiste in categorie.js`);
+      else prodottiUsati.add(ing.codice);
+    }
+    if (!RUOLI.includes(ing.ruolo)) err(dove, `"${chi}": ruolo "${ing.ruolo}" non ammesso (${RUOLI.join(", ")})`);
+    if (!UNITA.includes(ing.unita)) err(dove, `"${chi}": unità "${ing.unita}" non ammessa (${UNITA.join(", ")})`);
+    if (ing.quantita != null && !(ing.quantita > 0)) err(dove, `"${chi}": quantità non valida`);
+    if (ing.quantita == null && ing.unita !== "q.b.") avv(dove, `"${chi}": quantità mancante`);
+    const chiave = ing.codice || (ing.nome ?? "").toLowerCase();
+    if (visti.has(chiave)) avv(dove, `"${chi}" compare due volte`);
+    visti.add(chiave);
+  }
+  if (!ingredienti.some(ing => ing.ruolo === "principale" && ing.codice)) {
+    err(dove, "serve almeno un ingrediente principale con codice del catalogo");
+  }
+}
+
 // ── Riepilogo ──────────────────────────────────────────────────
 const conScheda = Object.keys(SCHEDE_PRODOTTO).filter(id => prodotti.has(id)).length;
 const indicative = Object.values(SCHEDE_PRODOTTO).filter(s => s.indicativa).length;
@@ -99,6 +151,7 @@ console.log("Catalogo SpesaSmart");
 console.log(`  ${idCategorie.size} categorie, ${prodotti.size} prodotti`);
 console.log(`  ${conScheda} con scheda, ${prodotti.size - conScheda} senza`);
 console.log(`  ${indicative} schede con stagionalità indicativa`);
+console.log(`  ${RICETTE.length} ricette, che usano ${prodottiUsati.size} prodotti del catalogo`);
 if (fontiGeneriche) {
   console.log(`  ${fontiGeneriche} fonti puntano alla home del sito invece che alla voce specifica`);
 }

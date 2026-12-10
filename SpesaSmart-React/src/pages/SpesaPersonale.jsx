@@ -4,8 +4,9 @@ import { statoScadenza, testoScadenza } from "../utils/helpers";
 import { useLingua } from "../utils/i18n.jsx";
 import { useBloccoScroll } from "../utils/useBloccoScroll";
 import PulsanteVocale from "./PulsanteVocale";
+import SchedeFrigo from "./SchedeFrigo";
 
-export default function SpesaPersonale({ onBack, frigoProdotti, setFrigoProdotti, onAggiungiALista, listaSpesa = [] }) {
+export default function SpesaPersonale({ onBack, frigoProdotti, setFrigoProdotti, onAggiungiALista, listaSpesa = [], onVaiCucina }) {
   // Ora questa sezione È il frigo: la vecchia "Spesa da fare" è confluita
   // nella Lista della Spesa, che accetta anche prodotti scritti a mano.
   return (
@@ -15,6 +16,7 @@ export default function SpesaPersonale({ onBack, frigoProdotti, setFrigoProdotti
       setProdotti={setFrigoProdotti}
       onAggiungiALista={onAggiungiALista}
       listaSpesa={listaSpesa}
+      onVaiCucina={onVaiCucina}
     />
   );
 }
@@ -37,7 +39,7 @@ const FILTRI_DISPENSA = [
 // quasi tutti sul primo, e tre scomparti complicavano senza servire.
 const NUM_RIPIANI = 1;
 
-function Frigo({ onBack, prodotti, setProdotti, onAggiungiALista, listaSpesa = [] }) {
+function Frigo({ onBack, prodotti, setProdotti, onAggiungiALista, listaSpesa = [], onVaiCucina }) {
   const { t } = useLingua();
   // `prodotti` = array di { id, baseId, nome, emoji, ripiano, tipo, quantita, scadenza }
   const [ricerca, setRicerca] = useState("");
@@ -196,6 +198,7 @@ function Frigo({ onBack, prodotti, setProdotti, onAggiungiALista, listaSpesa = [
   return (
     <div className="sp-page">
       <button className="back-btn" onClick={onBack}><span aria-hidden="true">←</span> {t("la_mia_spesa")}</button>
+      {onVaiCucina && <SchedeFrigo attiva="frigo" onCucina={onVaiCucina} />}
       <div className="sp-page-header frigo-header">
         <span className="sp-page-emoji" aria-hidden="true">❄️</span>
         <div>

@@ -24,8 +24,10 @@ Poi apri il browser su **http://localhost:5173**
 | `npm run dev` | Avvia in sviluppo (hot reload) |
 | `npm run build` | Crea la versione di produzione in `dist/` |
 | `npm run preview` | Anteprima della build di produzione |
-| `npm run valida` | Controlla catalogo e schede (parte da solo prima di ogni build) |
+| `npm run valida` | Controlla catalogo, schede e ricette (parte da solo prima di ogni build) |
 | `npm run schede` | Rigenera `src/data/schede.js` da `dati/SpesaSmart_catalogo_prodotti.xlsx` |
+| `npm run ricette` | Rigenera `src/data/ricette.js` da `dati/SpesaSmart_ricette.xlsx` |
+| `npm test` | Test del motore di "Cosa cucino?" |
 
 ### Aggiornare le schede prodotto
 1. Sostituisci `dati/SpesaSmart_catalogo_prodotti.xlsx` con l'Excel aggiornato
@@ -35,6 +37,15 @@ Poi apri il browser su **http://localhost:5173**
    le righe che propone e rilancia. Se trova errori, `schede.js` non viene toccato.
 
 Non modificare `schede.js` a mano: alla rigenerazione le modifiche andrebbero perse.
+
+### Aggiornare il ricettario ("Cosa cucino?")
+1. Sostituisci `dati/SpesaSmart_ricette.xlsx` con l'Excel aggiornato
+   (oppure `npm run ricette -- C:\percorso\file.xlsx`).
+2. Lancia `npm run ricette`: rigenera `src/data/ricette.js` e avvia il controllo.
+   Codici inesistenti, valori fuori dai menu, ricette senza passi o senza un
+   ingrediente principale con codice bloccano la build.
+3. I nomi comuni scritti a mano nel frigo ("zucchina" → `zucchine`) si
+   aggiungono in `src/data/sinonimi.js`.
 
 ## 📁 Struttura
 
