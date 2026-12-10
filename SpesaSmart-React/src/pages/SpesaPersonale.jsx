@@ -5,8 +5,9 @@ import { useLingua } from "../utils/i18n.jsx";
 import { useBloccoScroll } from "../utils/useBloccoScroll";
 import PulsanteVocale from "./PulsanteVocale";
 import SchedeFrigo from "./SchedeFrigo";
+import { voceTolto } from "../utils/ricette/consumi";
 
-export default function SpesaPersonale({ onBack, frigoProdotti, setFrigoProdotti, onAggiungiALista, listaSpesa = [], onVaiCucina }) {
+export default function SpesaPersonale({ onBack, frigoProdotti, setFrigoProdotti, onAggiungiALista, listaSpesa = [], onVaiCucina, onRegistra }) {
   // Ora questa sezione È il frigo: la vecchia "Spesa da fare" è confluita
   // nella Lista della Spesa, che accetta anche prodotti scritti a mano.
   return (
@@ -17,6 +18,7 @@ export default function SpesaPersonale({ onBack, frigoProdotti, setFrigoProdotti
       onAggiungiALista={onAggiungiALista}
       listaSpesa={listaSpesa}
       onVaiCucina={onVaiCucina}
+      onRegistra={onRegistra}
     />
   );
 }
@@ -39,7 +41,7 @@ const FILTRI_DISPENSA = [
 // quasi tutti sul primo, e tre scomparti complicavano senza servire.
 const NUM_RIPIANI = 1;
 
-function Frigo({ onBack, prodotti, setProdotti, onAggiungiALista, listaSpesa = [], onVaiCucina }) {
+function Frigo({ onBack, prodotti, setProdotti, onAggiungiALista, listaSpesa = [], onVaiCucina, onRegistra }) {
   const { t } = useLingua();
   // `prodotti` = array di { id, baseId, nome, emoji, ripiano, tipo, quantita, scadenza }
   const [ricerca, setRicerca] = useState("");
@@ -176,6 +178,13 @@ function Frigo({ onBack, prodotti, setProdotti, onAggiungiALista, listaSpesa = [
   const rimuoviItem = (id) => {
     setProdotti(prev => prev.filter(p => p.id !== id));
     setItemAperto(null);
+  };
+
+  // Tolto dal frigo perché consumato o buttato: lo si annota nel registro
+  // (statistiche dello spreco in Home). Il cestino resta per gli errori.
+  const toglieConMotivo = (item, tipo) => {
+    onRegistra?.(voceTolto(item, tipo));
+    rimuoviItem(item.id);
   };
 
   /**
@@ -420,6 +429,20 @@ function Frigo({ onBack, prodotti, setProdotti, onAggiungiALista, listaSpesa = [
                   </button>
                 );
               })()}
+
+              {onRegistra && (
+                <div className="frigo-ed-tolto" role="group" aria-label={t("fr_tolto")}>
+                  <span className="frigo-ed-label">{t("fr_tolto")}</span>
+                  <div className="frigo-ed-row">
+                    <button className="frigo-ed-motivo" onClick={() => toglieConMotivo(item, "consumato")}>
+                      <span aria-hidden="true">😋</span> {t("fr_consumato")}
+                    </button>
+                    <button className="frigo-ed-motivo frigo-ed-motivo--buttato" onClick={() => toglieConMotivo(item, "buttato")}>
+                      <span aria-hidden="true">🗑️</span> {t("fr_buttato")}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div className="frigo-ed-azioni">
                 <button className="frigo-ed-salva" onClick={() => salvaItem(item.id)}><span aria-hidden="true">✅</span> {t("salva")}</button>

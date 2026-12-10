@@ -6,6 +6,7 @@ import { cercaNelCatalogo, trovaEsatto, giaInLista, compratiSpesso, diStagione }
 import PulsanteVocale from "./PulsanteVocale";
 import CardGruppo from "./CardGruppo";
 import { cercaProposte } from "../utils/ricette/fonte";
+import { statisticheMese } from "../utils/ricette/consumi";
 
 /**
  * Home operativa: mostra prima ciò che l'utente deve fare adesso
@@ -16,7 +17,7 @@ export default function Home({
   utente, lista, storia, frigoProdotti, preferiti, togglePreferito,
   spesaAttiva, numPresi,
   onAggiungi, onAggiungiLibero, onIniziaSpesa, onCategoriaClick, onProdottoClick,
-  onVaiLista, onVaiScadenze, onVaiFrigo, onVaiCucina, onApriGruppo, onVaiGruppi,
+  onVaiLista, onVaiScadenze, onVaiFrigo, onVaiCucina, onApriGruppo, onVaiGruppi, consumi = [],
 }) {
   const { t } = useLingua();
 
@@ -94,6 +95,8 @@ export default function Home({
           <span aria-hidden="true">🍳</span> {idee} {t(idee === 1 ? "home_idee_1" : "home_idee_n")} <span aria-hidden="true">→</span>
         </button>
       )}
+
+      <StatisticheMese consumi={consumi} />
 
       {/* ── Spesa condivisa ── */}
       <CardGruppo utente={utente} onApriGruppo={onApriGruppo} onVaiGruppi={onVaiGruppi} />
@@ -341,5 +344,22 @@ function AggiuntaRapida({ lista, onAggiungi, onAggiungiLibero }) {
 
       <p className="home-aggiungi-msg" role="status" aria-live="polite">{messaggio}</p>
     </div>
+  );
+}
+
+/** "Questo mese": alimenti salvati dallo spreco, buttati e piatti cucinati. */
+function StatisticheMese({ consumi }) {
+  const { t } = useLingua();
+  const { salvati, buttati, cucinati } = statisticheMese(consumi);
+  if (!salvati && !buttati && !cucinati) return null;
+  return (
+    <section className="home-stat" aria-labelledby="home-stat-titolo">
+      <h2 className="home-stat-titolo" id="home-stat-titolo"><span aria-hidden="true">🌱</span> {t("home_mese")}</h2>
+      <ul className="home-stat-voci">
+        <li className="home-stat-voce home-stat-voce--salvati"><strong>{salvati}</strong> {t(salvati === 1 ? "home_salvati_1" : "home_salvati_n")}</li>
+        {cucinati > 0 && <li className="home-stat-voce"><strong>{cucinati}</strong> {t(cucinati === 1 ? "home_cucinati_1" : "home_cucinati_n")}</li>}
+        {buttati > 0 && <li className="home-stat-voce home-stat-voce--buttati"><strong>{buttati}</strong> {t(buttati === 1 ? "home_buttati_1" : "home_buttati_n")}</li>}
+      </ul>
+    </section>
   );
 }

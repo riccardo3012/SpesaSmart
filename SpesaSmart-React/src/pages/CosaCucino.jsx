@@ -2,25 +2,27 @@ import { useEffect, useState } from "react";
 import { useLingua } from "../utils/i18n.jsx";
 import { usePersistedState } from "../utils/usePersistedState";
 import { cercaProposte } from "../utils/ricette/fonte";
-import { giorniAllaScadenza, isoDaData, prossimiGiorni, scaduto, valutaPiano } from "../utils/ricette/abbinamento";
+import { isoDaData, prossimiGiorni, scaduto, valutaPiano } from "../utils/ricette/abbinamento";
+import { voceCucinato } from "../utils/ricette/consumi";
 import { aggiungiIngredientiALista, inLista } from "../utils/ricette/interfaccia";
 import SchedeFrigo from "./SchedeFrigo";
 import DettaglioRicetta from "./DettaglioRicetta";
-import PianoSettimana, { PASTO, assegnazioniDel, conCena } from "./PianoSettimana";
+import PianoSettimana, { assegnazioniDel, chiavePasto, conPasto } from "./PianoSettimana";
 import { MetaRicetta, UsaManca } from "./RicettaParti";
 
 const TEMPI = [20, 40];
 
-export default function CosaCucino({ frigo, setFrigo, lista, onAggiungiLista, onAggiungiLibero, onVaiFrigo, onBack }) {
+export default function CosaCucino({ frigo, setFrigo, lista, onAggiungiLista, onAggiungiLibero, onRegistra, onVaiFrigo, onBack }) {
   const { t } = useLingua();
   const [vegetariana, setVegetariana] = useState(false);
   const [tempoMax, setTempoMax] = useState(null);
   const [risultato, setRisultato] = useState({ proposte: [], alternative: [] });
   const [vista, setVista] = useState("stasera");    // "stasera" | "settimana"
-  const [aperta, setAperta] = useState(null);       // { ricettaId, data } della ricetta aperta nel dettaglio
+  const [aperta, setAperta] = useState(null);       // { ricettaId, data, pasto } della ricetta aperta (data/pasto se dal piano)
   const [messaggio, setMessaggio] = useState("");
-  const [, setConsumi] = usePersistedState("ss_consumi", [], { sincronizza: "consumi" });
   const [piano, setPiano] = usePersistedState("ss_piano_pasti", {}, { sincronizza: "piano_pasti" });
+  const [conPranzo, setConPranzo] = usePersistedState("ss_piano_pranzo", false);
+  const pasti = conPranzo ? ["pranzo", "cena"] : ["cena"];
   const oggiIso = isoDaData(new Date());
 
   // I giorni passati del piano si eliminano all'apertura
@@ -53,20 +55,16 @@ export default function CosaCucino({ frigo, setFrigo, lista, onAggiungiLista, on
   const registraCucinato = (ricetta, alimentiUsati) => {
     const ids = new Set(alimentiUsati.map(a => a.id));
     setFrigo(prev => prev.filter(a => !ids.has(a.id)));
-    setConsumi(prev => [{
-      data: oggiIso,
-      ricettaId: ricetta.id,
-      alimenti: alimentiUsati.map(a => a.nome),
-      // "Salvati dallo spreco": usati quando mancavano al massimo 2 giorni alla scadenza
-      salvati: alimentiUsati.filter(a => { const g = giorniAllaScadenza(a.scadenza); return g !== null && g >= 0 && g <= 2; }).length,
-    }, ...prev].slice(0, 500));
+    onRegistra(voceCucinato(ricetta.id, alimentiUsati));
     const n = alimentiUsati.length;
     setMessaggio(n > 0 ? `${t("cc_buon_appetito")} ${n} ${t(n === 1 ? "cc_tolti_1" : "cc_tolti_n")}` : t("cc_buon_appetito"));
-    // Se la cena era nel piano (il giorno da cui la si è aperta, oppure
-    // stasera con la stessa ricetta) la si segna come fatta.
-    const giorno = aperta?.data ?? (piano[oggiIso]?.[PASTO]?.ricettaId === ricetta.id ? oggiIso : null);
-    if (giorno && piano[giorno]?.[PASTO]) {
-      setPiano(prev => prev[giorno]?.[PASTO] ? conCena(prev, giorno, { ...prev[giorno][PASTO], fatto: true }) : prev);
+    // Se il pasto era nel piano (quello da cui la si è aperta, oppure oggi
+    // con la stessa ricetta, prima la cena) lo si segna come fatto.
+    const dalPiano = aperta?.data ? aperta
+      : ["cena", "pranzo"].map(p => ({ data: oggiIso, pasto: p })).find(x => piano[oggiIso]?.[x.pasto]?.ricettaId === ricetta.id && !piano[oggiIso][x.pasto].fatto);
+    if (dalPiano && piano[dalPiano.data]?.[dalPiano.pasto]) {
+      const { data, pasto } = dalPiano;
+      setPiano(prev => prev[data]?.[pasto] ? conPasto(prev, data, pasto, { ...prev[data][pasto], fatto: true }) : prev);
     }
     setAperta(null);
   };
@@ -74,8 +72,8 @@ export default function CosaCucino({ frigo, setFrigo, lista, onAggiungiLista, on
   const tutte = [...risultato.proposte, ...risultato.alternative];
   let propostaAperta = null;
   if (aperta?.data) {
-    const attive = assegnazioniDel(piano, prossimiGiorni(7)).filter(a => !a.fatto);
-    propostaAperta = valutaPiano(frigo, attive).valutazioni.get(aperta.data) ?? null;
+    const attive = assegnazioniDel(piano, prossimiGiorni(7), pasti).filter(a => !a.fatto);
+    propostaAperta = valutaPiano(frigo, attive).valutazioni.get(chiavePasto(aperta.data, aperta.pasto)) ?? null;
   } else if (aperta) {
     propostaAperta = tutte.find(p => p.ricetta.id === aperta.ricettaId) ?? null;
   }
@@ -87,7 +85,7 @@ export default function CosaCucino({ frigo, setFrigo, lista, onAggiungiLista, on
         onAggiungiMancanti={aggiungiMancanti}
         onCucinato={registraCucinato}
         onBack={() => setAperta(null)}
-        key={`${aperta.ricettaId}-${aperta.data ?? ""}`}
+        key={`${aperta.ricettaId}-${aperta.data ?? ""}-${aperta.pasto ?? ""}`}
         messaggio={messaggio}
       />
     );
@@ -122,8 +120,9 @@ export default function CosaCucino({ frigo, setFrigo, lista, onAggiungiLista, on
       {vista === "settimana" ? (
         <PianoSettimana
           frigo={frigo} piano={piano} setPiano={setPiano} lista={lista}
+          pasti={pasti} conPranzo={conPranzo} setConPranzo={setConPranzo}
           onAggiungiMancanti={aggiungiMancanti}
-          onApri={(data) => setAperta({ ricettaId: piano[data][PASTO].ricettaId, data })}
+          onApri={(data, pasto) => setAperta({ ricettaId: piano[data][pasto].ricettaId, data, pasto })}
           avvisa={setMessaggio}
         />
       ) : frigoVuoto ? (
@@ -159,7 +158,7 @@ export default function CosaCucino({ frigo, setFrigo, lista, onAggiungiLista, on
           <ul className="cc-lista">
             {(risultato.proposte.length ? risultato.proposte : risultato.alternative).map(p => (
               <li key={p.ricetta.id}>
-                <CardRicetta proposta={p} lista={lista} onApri={() => setAperta({ ricettaId: p.ricetta.id, data: null })} onAggiungiMancanti={aggiungiMancanti} />
+                <CardRicetta proposta={p} lista={lista} onApri={() => setAperta({ ricettaId: p.ricetta.id, data: null, pasto: null })} onAggiungiMancanti={aggiungiMancanti} />
               </li>
             ))}
           </ul>

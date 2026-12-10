@@ -29,6 +29,7 @@ import PreferitiPage from "./pages/PreferitiPage";
 import NotificheScadenze from "./pages/NotificheScadenze";
 import SpesaPersonale from "./pages/SpesaPersonale";
 import CosaCucino from "./pages/CosaCucino";
+import { registra } from "./utils/ricette/consumi";
 import Auth from "./pages/Auth";
 import "./App.css";
 
@@ -136,6 +137,9 @@ export default function App() {
   const [storia, setStoria] = usePersistedState("ss_storia", [], { sincronizza: "storia" });
   const [preferiti, setPreferiti] = usePersistedState("ss_preferiti", [], { sincronizza: "preferiti" });
   const [frigoProd, setFrigoProd] = usePersistedState("ss_frigo", [], { sincronizza: "frigo" });
+  // Registro di ciò che esce dal frigo (cucinato, consumato, buttato): vedi utils/ricette/consumi.js
+  const [consumi, setConsumi] = usePersistedState("ss_consumi", [], { sincronizza: "consumi" });
+  const registraConsumo = voce => setConsumi(prev => registra(prev, voce));
   const [utente, setUtente] = useState(() => {
     // All'avvio ripristina l'utente se la sessione salvata è ancora valida.
     // La conversione passa dalla funzione condivisa: prima era copiata qui
@@ -506,15 +510,15 @@ export default function App() {
             spesaAttiva={spesaAttiva} numPresi={numPresi}
             onAggiungi={aggiungiLista} onAggiungiLibero={aggiungiDaFrigo} onIniziaSpesa={iniziaSpesa}
             onCategoriaClick={navigaCat} onProdottoClick={navigaProd}
-            onVaiLista={() => naviga("lista")} onVaiScadenze={() => naviga("notifiche")} onVaiFrigo={() => naviga("sp")} onVaiCucina={() => naviga("cucina")}
+            onVaiLista={() => naviga("lista")} onVaiScadenze={() => naviga("notifiche")} onVaiFrigo={() => naviga("sp")} onVaiCucina={() => naviga("cucina")} consumi={consumi}
             onApriGruppo={id => { setGruppoDaAprire(id); naviga("gruppi"); }}
             onVaiGruppi={() => { setGruppoDaAprire(null); naviga("gruppi"); }}
           />
         )}
         {page === "cat" && cat && <CategoriaDettaglio categoria={cat} onBack={() => naviga("home")} onAggiungi={aggiungiLista} onRimuovi={rimuoviLista} onProdottoClick={navigaProd} listaSpesa={lista} preferiti={preferiti} togglePreferito={togglePreferito} />}
         {page === "prod" && prodotto && cat && <DettaglioProdotto prodotto={prodotto} categoria={cat} onBack={() => setPage("cat")} onAggiungi={aggiungiLista} onRimuovi={rimuoviLista} listaSpesa={lista} utente={utente} onLikeCommento={gestisciLike} preferiti={preferiti} togglePreferito={togglePreferito} />}
-        {page === "sp" && <SpesaPersonale onBack={() => naviga("home")} frigoProdotti={frigoProd} setFrigoProdotti={setFrigoProd} onAggiungiALista={aggiungiDaFrigo} listaSpesa={lista} onVaiCucina={() => naviga("cucina")} />}
-        {page === "cucina" && <CosaCucino onBack={() => naviga("home")} onVaiFrigo={() => naviga("sp")} frigo={frigoProd} setFrigo={setFrigoProd} lista={lista} onAggiungiLista={aggiungiLista} onAggiungiLibero={aggiungiDaFrigo} />}
+        {page === "sp" && <SpesaPersonale onBack={() => naviga("home")} frigoProdotti={frigoProd} setFrigoProdotti={setFrigoProd} onAggiungiALista={aggiungiDaFrigo} listaSpesa={lista} onVaiCucina={() => naviga("cucina")} onRegistra={registraConsumo} />}
+        {page === "cucina" && <CosaCucino onBack={() => naviga("home")} onVaiFrigo={() => naviga("sp")} frigo={frigoProd} setFrigo={setFrigoProd} lista={lista} onAggiungiLista={aggiungiLista} onAggiungiLibero={aggiungiDaFrigo} onRegistra={registraConsumo} />}
         {page === "lista" && <ListaSpesa lista={lista} setLista={setLista} onIniziaSpesa={iniziaSpesa} onBack={() => naviga("home")} onVaiStoria={() => naviga("storia")} utente={utente} />}
         {page === "spesa-corso" && <SpesaInCorso lista={lista} presi={presiSpesa ?? []} setPresi={agg => setPresiSpesa(prev => typeof agg === "function" ? agg(prev ?? []) : agg)} onFine={(presi, costo) => { storicizzaLista(lista, presi, costo); setLista([]); setPresiSpesa(null); naviga("storia"); }} onAnnulla={() => { setPresiSpesa(null); naviga("lista"); }} />}
         {page === "storia" && <StoriaSpesa storia={storia} setStoria={setStoria} onBack={() => naviga("home")} onVaiLista={() => naviga("lista")} onVaiScadenze={() => naviga("notifiche")} />}

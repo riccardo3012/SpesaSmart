@@ -1,32 +1,36 @@
 import { useLingua } from "../utils/i18n.jsx";
-import { cambia, dataDaIso, pianifica, prossimiGiorni, valutaPiano } from "../utils/ricette/abbinamento";
+import { cambia, dataDaIso, pianificaPasti, prossimiGiorni, valutaPiano } from "../utils/ricette/abbinamento";
 import { inLista } from "../utils/ricette/interfaccia";
 import { RICETTE } from "../data/ricette";
 import { MetaRicetta, UsaManca } from "./RicettaParti";
 
-// Il modello prevede più pasti per giorno ({ "2026-12-14": { cena: {…}, pranzo: {…} } });
-// per ora l'interfaccia gestisce solo la cena.
-export const PASTO = "cena";
+// Piano salvato in ss_piano_pasti:
+//   { "2026-12-14": { pranzo: { ricettaId, fissato, fatto }, cena: { … } } }
+// La cena c'è sempre; il pranzo si mostra e si pianifica solo se attivato.
+export const PASTI = ["pranzo", "cena"];
+const ICONA = { pranzo: "🌞", cena: "🌙" };
 const RICETTA = new Map(RICETTE.map(r => [r.id, r]));
 
-/** Le cene del piano nei giorni indicati, come elenco di assegnazioni. */
-export function assegnazioniDel(piano, giorni) {
-  return giorni.filter(d => piano[d]?.[PASTO]).map(d => ({ data: d, ...piano[d][PASTO] }));
+export const chiavePasto = (data, pasto) => `${data}|${pasto}`;
+
+/** I pasti del piano nei giorni indicati, come elenco di assegnazioni. */
+export function assegnazioniDel(piano, giorni, pasti = ["cena"]) {
+  return giorni.flatMap(d => pasti.filter(p => piano[d]?.[p]).map(p => ({ chiave: chiavePasto(d, p), data: d, pasto: p, ...piano[d][p] })));
 }
 
-/** Copia del piano con la cena del giorno `data` sostituita (null = tolta). */
-export function conCena(piano, data, cena) {
+/** Copia del piano con il pasto indicato sostituito (null = tolto). */
+export function conPasto(piano, data, pasto, valore) {
   const nuovo = { ...piano };
   const giorno = { ...(nuovo[data] ?? {}) };
-  if (cena) giorno[PASTO] = cena; else delete giorno[PASTO];
+  if (valore) giorno[pasto] = valore; else delete giorno[pasto];
   if (Object.keys(giorno).length) nuovo[data] = giorno; else delete nuovo[data];
   return nuovo;
 }
 
-export default function PianoSettimana({ frigo, piano, setPiano, lista, onAggiungiMancanti, onApri, avvisa }) {
+export default function PianoSettimana({ frigo, piano, setPiano, pasti, conPranzo, setConPranzo, lista, onAggiungiMancanti, onApri, avvisa }) {
   const { t, lingua } = useLingua();
   const giorni = prossimiGiorni(7);
-  const assegnazioni = assegnazioniDel(piano, giorni);
+  const assegnazioni = assegnazioniDel(piano, giorni, pasti);
   const { valutazioni } = valutaPiano(frigo, assegnazioni.filter(a => !a.fatto));
   const formato = new Intl.DateTimeFormat(lingua, { weekday: "long", day: "numeric", month: "short" });
 
@@ -34,31 +38,31 @@ export default function PianoSettimana({ frigo, piano, setPiano, lista, onAggiun
   const tuttoInLista = mancanti.every(ing => inLista(lista, ing));
 
   const proponiSettimana = () => {
-    const daPianificare = giorni.filter(d => !piano[d]?.[PASTO]?.fatto);
-    const fissati = Object.fromEntries(assegnazioni.filter(a => a.fissato && !a.fatto).map(a => [a.data, a.ricettaId]));
+    const daPianificare = giorni.flatMap(d => pasti.filter(p => !piano[d]?.[p]?.fatto).map(p => ({ chiave: chiavePasto(d, p), data: d, pasto: p })));
+    const fissati = Object.fromEntries(assegnazioni.filter(a => a.fissato && !a.fatto).map(a => [a.chiave, a.ricettaId]));
     const esclusi = assegnazioni.filter(a => a.fatto).map(a => a.ricettaId);
-    const proposto = pianifica(frigo, daPianificare, { fissati, esclusi });
+    const proposto = pianificaPasti(frigo, daPianificare, { fissati, esclusi });
     let nuovo = piano;
     let nuove = 0;
-    for (const d of daPianificare) {
-      if (fissati[d]) continue;
-      const p = proposto[d];
-      nuovo = conCena(nuovo, d, p ? { ricettaId: p.ricetta.id, fissato: false, fatto: false } : null);
+    for (const { chiave, data, pasto } of daPianificare) {
+      if (fissati[chiave]) continue;
+      const p = proposto[chiave];
+      nuovo = conPasto(nuovo, data, pasto, p ? { ricettaId: p.ricetta.id, fissato: false, fatto: false } : null);
       if (p) nuove++;
     }
     setPiano(nuovo);
-    avvisa(nuove ? `✓ ${nuove} ${t(nuove === 1 ? "cc_proposte_1" : "cc_proposte_n")}` : t("cc_nessuna_settimana"));
+    avvisa(nuove ? `✓ ${nuove} ${t(nuove === 1 ? "cc_pasti_1" : "cc_pasti_n")}` : t("cc_nessuna_settimana"));
   };
 
-  const cambiaGiorno = (d) => {
-    const p = cambia(frigo, assegnazioni, d);
+  const cambiaPasto = (data, pasto) => {
+    const p = cambia(frigo, assegnazioni, chiavePasto(data, pasto));
     if (!p) { avvisa(t("cc_niente_altro")); return; }
-    setPiano(conCena(piano, d, { ricettaId: p.ricetta.id, fissato: false, fatto: false }));
+    setPiano(conPasto(piano, data, pasto, { ricettaId: p.ricetta.id, fissato: false, fatto: false }));
   };
 
-  const fissaGiorno = (d) => {
-    const cena = piano[d][PASTO];
-    setPiano(conCena(piano, d, { ...cena, fissato: !cena.fissato }));
+  const fissaPasto = (data, pasto) => {
+    const v = piano[data][pasto];
+    setPiano(conPasto(piano, data, pasto, { ...v, fissato: !v.fissato }));
   };
 
   const etichetta = (d, i) => {
@@ -68,7 +72,12 @@ export default function PianoSettimana({ frigo, piano, setPiano, lista, onAggiun
 
   return (
     <>
-      <p className="cc-nota">{t("cc_settimana_hint")}</p>
+      <p className="cc-nota">{t(conPranzo ? "cc_settimana_hint_pasti" : "cc_settimana_hint")}</p>
+      <div className="cc-filtri">
+        <button className={`home-chip ${conPranzo ? "home-chip--fatto" : ""}`} aria-pressed={conPranzo} onClick={() => setConPranzo(v => !v)}>
+          <span aria-hidden="true">🌞</span> {t("cc_anche_pranzo")}
+        </button>
+      </div>
       <div className="cc-settimana-azioni">
         <button className="cc-btn cc-btn--pieno" onClick={proponiSettimana}>{t("cc_proponi_settimana")}</button>
         {mancanti.length > 0 && (
@@ -80,45 +89,52 @@ export default function PianoSettimana({ frigo, piano, setPiano, lista, onAggiun
 
       <ol className="cc-lista cc-giorni">
         {giorni.map((d, i) => {
-          const cena = piano[d]?.[PASTO];
-          const ricetta = cena && RICETTA.get(cena.ricettaId);
-          const proposta = valutazioni.get(d);
           const nomeGiorno = etichetta(d, i);
           const idTitolo = `cc-giorno-${d}`;
           return (
             <li key={d}>
-              <section className={`cc-card cc-giorno ${cena?.fatto ? "cc-giorno--fatto" : ""}`} aria-labelledby={idTitolo}>
-                <h2 className="cc-giorno-data" id={idTitolo}>
-                  {nomeGiorno} <span className="cc-giorno-pasto">· {t("cc_cena")}</span>
-                </h2>
-                {!ricetta ? (
-                  <p className="cc-giorno-vuoto">{t("cc_nessuna_cena")}</p>
-                ) : (
-                  <>
-                    <div className="cc-card-testa">
-                      {cena.fatto
-                        ? <span className="cc-card-nome">{ricetta.nome}</span>
-                        : <button className="cc-card-nome cc-link" onClick={() => onApri(d)}>{ricetta.nome}</button>}
-                      {cena.fatto && <span className="cc-badge">✓ {t("cc_fatto")}</span>}
-                      {!cena.fatto && cena.fissato && <span className="cc-badge cc-badge--fisso"><span aria-hidden="true">🔒</span> {t("cc_fissato")}</span>}
+              <section className="cc-card cc-giorno" aria-labelledby={idTitolo}>
+                <h2 className="cc-giorno-data" id={idTitolo}>{nomeGiorno}</h2>
+                {pasti.map(pasto => {
+                  const v = piano[d]?.[pasto];
+                  const ricetta = v && RICETTA.get(v.ricettaId);
+                  const proposta = valutazioni.get(chiavePasto(d, pasto));
+                  const nomePasto = t("cc_" + pasto);
+                  const dove = `${nomePasto}, ${nomeGiorno}`;
+                  return (
+                    <div key={pasto} className={`cc-pasto ${v?.fatto ? "cc-pasto--fatto" : ""}`}>
+                      <h3 className="cc-pasto-nome"><span aria-hidden="true">{ICONA[pasto]}</span> {nomePasto}</h3>
+                      {!ricetta ? (
+                        <p className="cc-giorno-vuoto">{t(pasto === "pranzo" ? "cc_nessun_pranzo" : "cc_nessuna_cena")}</p>
+                      ) : (
+                        <>
+                          <div className="cc-card-testa">
+                            {v.fatto
+                              ? <span className="cc-card-nome">{ricetta.nome}</span>
+                              : <button className="cc-card-nome cc-link" onClick={() => onApri(d, pasto)}>{ricetta.nome}</button>}
+                            {v.fatto && <span className="cc-badge">✓ {t("cc_fatto")}</span>}
+                            {!v.fatto && v.fissato && <span className="cc-badge cc-badge--fisso"><span aria-hidden="true">🔒</span> {t("cc_fissato")}</span>}
+                          </div>
+                          <MetaRicetta ricetta={ricetta} />
+                          {proposta && <UsaManca usa={proposta.usa} manca={proposta.manca} />}
+                          {!v.fatto && (
+                            <div className="cc-card-azioni cc-giorno-azioni">
+                              <button className="cc-btn" disabled={v.fissato} onClick={() => cambiaPasto(d, pasto)} aria-label={`${t("cc_cambia")}: ${dove}`}>
+                                <span aria-hidden="true">🔄</span> {t("cc_cambia")}
+                              </button>
+                              <button className="cc-btn" aria-pressed={!!v.fissato} onClick={() => fissaPasto(d, pasto)} aria-label={`${t("cc_fissa")}: ${dove}`}>
+                                <span aria-hidden="true">{v.fissato ? "🔒" : "🔓"}</span> {t("cc_fissa")}
+                              </button>
+                              <button className="cc-btn" onClick={() => setPiano(conPasto(piano, d, pasto, null))} aria-label={`${t("cc_togli")}: ${dove}`}>
+                                <span aria-hidden="true">✕</span> {t("cc_togli")}
+                              </button>
+                            </div>
+                          )}
+                        </>
+                      )}
                     </div>
-                    <MetaRicetta ricetta={ricetta} />
-                    {proposta && <UsaManca usa={proposta.usa} manca={proposta.manca} />}
-                    {!cena.fatto && (
-                      <div className="cc-card-azioni cc-giorno-azioni">
-                        <button className="cc-btn" disabled={cena.fissato} onClick={() => cambiaGiorno(d)} aria-label={`${t("cc_cambia")}: ${nomeGiorno}`}>
-                          <span aria-hidden="true">🔄</span> {t("cc_cambia")}
-                        </button>
-                        <button className="cc-btn" aria-pressed={!!cena.fissato} onClick={() => fissaGiorno(d)} aria-label={`${t("cc_fissa")}: ${nomeGiorno}`}>
-                          <span aria-hidden="true">{cena.fissato ? "🔒" : "🔓"}</span> {t("cc_fissa")}
-                        </button>
-                        <button className="cc-btn" onClick={() => setPiano(conCena(piano, d, null))} aria-label={`${t("cc_togli")}: ${nomeGiorno}`}>
-                          <span aria-hidden="true">✕</span> {t("cc_togli")}
-                        </button>
-                      </div>
-                    )}
-                  </>
-                )}
+                  );
+                })}
               </section>
             </li>
           );

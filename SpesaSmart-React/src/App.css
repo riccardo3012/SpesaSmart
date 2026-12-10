@@ -2125,9 +2125,18 @@ h2.sidebar-gruppo-titolo { margin: 0 0 6px; }
 .cc-giorni { list-style: none; }
 .cc-giorno { padding: 14px 16px; }
 .cc-giorno-data { font-size: 14px; font-weight: 800; color: var(--green-dark); margin-bottom: 6px; }
-.cc-giorno-pasto { color: var(--text-muted); font-weight: 700; }
 .cc-giorno-vuoto { font-size: 14px; color: var(--text-muted); }
-.cc-giorno--fatto { opacity: .7; }
 .cc-giorno-azioni .cc-btn { flex: 1 1 0; padding: 8px 6px; font-size: 14px; }
 .cc-link { background: none; border: none; padding: 0; text-align: left; text-decoration: underline; text-decoration-color: var(--green-mid); text-underline-offset: 3px; min-height: 44px; }
 .cc-badge--fisso { background: var(--bg); color: var(--text-soft); border-color: var(--border); }
+.frigo-ed-tolto { margin-top: 12px; }
+.frigo-ed-motivo { flex: 1; min-height: 44px; background: var(--green-light); border: 2px solid var(--green-mid); color: var(--green-dark); border-radius: 10px; padding: 8px; font-size: 13.5px; font-weight: 800; }
+.frigo-ed-motivo--buttato { background: #fff0f0; border-color: #f5b8b8; color: var(--red); }
+.home-stat { background: var(--green-light); border: 2px solid var(--green-mid); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 24px; }
+.home-stat-titolo { font-size: 15px; font-weight: 800; color: var(--green-dark); margin-bottom: 6px; }
+.home-stat-voci { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; color: var(--text-soft); }
+.home-stat-voce strong { font-size: 18px; color: var(--green-dark); }
+.home-stat-voce--buttati strong { color: var(--red); }
+.cc-pasto + .cc-pasto { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 10px; }
+.cc-pasto-nome { font-size: 13px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
+.cc-pasto--fatto { opacity: .7; }

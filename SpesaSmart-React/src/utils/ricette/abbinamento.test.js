@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   codiceDaNome, corrisponde, giorniAllaScadenza, pesoUrgenza, valuta, proponi, piuVeloci,
-  pianifica, valutaPiano, cambia, prossimiGiorni,
+  pianifica, pianificaPasti, valutaPiano, cambia, prossimiGiorni,
 } from "./abbinamento.js";
 import { RICETTE } from "../../data/ricette.js";
 
@@ -247,4 +247,37 @@ test("cambia: passa alla proposta successiva senza usare ricette degli altri gio
 
 test("un giorno può restare vuoto: frigo vuoto, piano tutto vuoto", () => {
   assert.ok(Object.values(pianifica([], GIORNI)).every(p => p === null));
+});
+
+// ── Pranzo e cena ──────────────────────────────────────────────
+
+const pasto = (data, p) => ({ chiave: `${data}|${p}`, data, pasto: p });
+
+test("pranzo e cena: in ordine di tempo, il pranzo di oggi prende ciò che scade oggi", () => {
+  const ricette = [ricetta("POLLO", [ing("petto_pollo")]), ricetta("FRITTATA", [ing("uova")])];
+  const frigo = [alimento("Uova", { baseId: "uova" }), alimento("Pollo", { baseId: "petto_pollo", scadenza: tra(0) })];
+  const piano = pianificaPasti(frigo, [pasto(GIORNI[0], "cena"), pasto(GIORNI[0], "pranzo")], { ricette });
+  assert.equal(piano[`${GIORNI[0]}|pranzo`].ricetta.id, "POLLO");
+  assert.equal(piano[`${GIORNI[0]}|cena`].ricetta.id, "FRITTATA");
+});
+
+test("pranzo e cena: nessuna ricetta ripetuta e nessun alimento promesso due volte nello stesso giorno", () => {
+  const ricette = [ricetta("A", [ing("uova")]), ricetta("B", [ing("uova")])];
+  const piano = pianificaPasti([alimento("Uova", { baseId: "uova" })], [pasto(GIORNI[0], "pranzo"), pasto(GIORNI[0], "cena")], { ricette });
+  assert.equal(piano[`${GIORNI[0]}|pranzo`].ricetta.id, "A");
+  assert.equal(piano[`${GIORNI[0]}|cena`], null);
+});
+
+test("nel piano non si propongono dolci e colazioni (a Stasera sì)", () => {
+  const frigo = [alimento("Uova", { baseId: "uova" })];
+  const ricette = [ricetta("TORTA", [ing("uova")], { portata: "dolce" }), ricetta("UOVA_COLAZIONE", [ing("uova")], { portata: "colazione" })];
+  assert.equal(pianifica(frigo, [GIORNI[0]], { ricette })[GIORNI[0]], null);
+  assert.equal(proponi(frigo, { oggi: OGGI, ricette }).length, 2);
+});
+
+test("cambia funziona anche con le chiavi data|pasto", () => {
+  const ricette = ["A", "B"].map((id, i) => ricetta(id, [ing("uova")], { tempoMin: 10 * (i + 1) }));
+  const frigo = [alimento("Uova", { baseId: "uova" })];
+  const piano = [{ ...pasto(GIORNI[0], "pranzo"), ricettaId: "A" }];
+  assert.equal(cambia(frigo, piano, `${GIORNI[0]}|pranzo`, { ricette }).ricetta.id, "B");
 });
