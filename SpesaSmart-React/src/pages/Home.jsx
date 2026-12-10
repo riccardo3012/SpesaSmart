@@ -5,6 +5,7 @@ import { useLingua } from "../utils/i18n.jsx";
 import { cercaNelCatalogo, trovaEsatto, giaInLista, compratiSpesso, diStagione } from "../utils/suggerimenti";
 import PulsanteVocale from "./PulsanteVocale";
 import CardGruppo from "./CardGruppo";
+import { cercaProposte } from "../utils/ricette/fonte";
 
 /**
  * Home operativa: mostra prima ciò che l'utente deve fare adesso
@@ -15,7 +16,7 @@ export default function Home({
   utente, lista, storia, frigoProdotti, preferiti, togglePreferito,
   spesaAttiva, numPresi,
   onAggiungi, onAggiungiLibero, onIniziaSpesa, onCategoriaClick, onProdottoClick,
-  onVaiLista, onVaiScadenze, onVaiFrigo, onApriGruppo, onVaiGruppi,
+  onVaiLista, onVaiScadenze, onVaiFrigo, onVaiCucina, onApriGruppo, onVaiGruppi,
 }) {
   const { t } = useLingua();
 
@@ -29,6 +30,20 @@ export default function Home({
     .map(p => ({ ...p, stato: statoScadenza(p.scadenza) }))
     .filter(p => p.stato && ["scaduto", "oggi", "imminente"].includes(p.stato.tipo))
     .sort((a, b) => a.stato.giorni - b.stato.giorni);
+
+  // Ricette che usano almeno un alimento urgente (non scaduto): invito a "Cosa cucino?"
+  const [idee, setIdee] = useState(0);
+  const chiaveUrgenti = urgenti.filter(p => p.stato.tipo !== "scaduto").map(p => p.id).join(",");
+  const conCucina = !!onVaiCucina;
+  useEffect(() => {
+    const ids = new Set(chiaveUrgenti ? chiaveUrgenti.split(",") : []);
+    if (!ids.size || !conCucina) { setIdee(0); return; }
+    let attuale = true;
+    cercaProposte(frigoProdotti).then(({ proposte }) => {
+      if (attuale) setIdee(proposte.filter(p => p.usa.some(a => ids.has(String(a.id)))).length);
+    });
+    return () => { attuale = false; };
+  }, [frigoProdotti, chiaveUrgenti, conCucina]);
 
   // ── Suggerimenti ────────────────────────────────────────────
   const frequenti = compratiSpesso(storia);
@@ -48,7 +63,7 @@ export default function Home({
       <AggiuntaRapida lista={lista} onAggiungi={onAggiungi} onAggiungiLibero={onAggiungiLibero} />
 
       {/* ── Frigo e scadenze ── */}
-      <div className="home-due">
+      <div className={`home-due ${idee > 0 ? "home-due--con-idee" : ""}`}>
         <button className="home-mini" onClick={onVaiFrigo}>
           <span className="home-mini-icona" aria-hidden="true">🧊</span>
           <span className="home-mini-titolo">{t("home_in_frigo")}</span>
@@ -73,6 +88,12 @@ export default function Home({
           )}
         </button>
       </div>
+
+      {idee > 0 && (
+        <button className="home-idee" onClick={onVaiCucina}>
+          <span aria-hidden="true">🍳</span> {idee} {t(idee === 1 ? "home_idee_1" : "home_idee_n")} <span aria-hidden="true">→</span>
+        </button>
+      )}
 
       {/* ── Spesa condivisa ── */}
       <CardGruppo utente={utente} onApriGruppo={onApriGruppo} onVaiGruppi={onVaiGruppi} />

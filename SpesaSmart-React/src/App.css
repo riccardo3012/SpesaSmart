@@ -2116,3 +2116,18 @@ h2.sidebar-gruppo-titolo { margin: 0 0 6px; }
 .cc-spunta input { width: 22px; height: 22px; accent-color: var(--green); }
 .cc-btn-conferma { background: var(--green); }
 .cc-btn-conferma:hover { background: var(--green-dark); }
+.home-due--con-idee { margin-bottom: 10px; }
+.home-idee { display: block; width: 100%; min-height: 44px; margin-bottom: 24px; padding: 10px 14px; text-align: left; background: var(--orange-light); border: 2px solid #f5c9a0; border-radius: var(--radius-sm); font-size: 15px; font-weight: 800; color: #8a4510; }
+.home-idee:hover { border-color: var(--orange); }
+.cc-viste { margin-bottom: 12px; }
+.cc-viste .piano-tab { min-height: 44px; }
+.cc-settimana-azioni { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.cc-giorni { list-style: none; }
+.cc-giorno { padding: 14px 16px; }
+.cc-giorno-data { font-size: 14px; font-weight: 800; color: var(--green-dark); margin-bottom: 6px; }
+.cc-giorno-pasto { color: var(--text-muted); font-weight: 700; }
+.cc-giorno-vuoto { font-size: 14px; color: var(--text-muted); }
+.cc-giorno--fatto { opacity: .7; }
+.cc-giorno-azioni .cc-btn { flex: 1 1 0; padding: 8px 6px; font-size: 14px; }
+.cc-link { background: none; border: none; padding: 0; text-align: left; text-decoration: underline; text-decoration-color: var(--green-mid); text-underline-offset: 3px; min-height: 44px; }
+.cc-badge--fisso { background: var(--bg); color: var(--text-soft); border-color: var(--border); }

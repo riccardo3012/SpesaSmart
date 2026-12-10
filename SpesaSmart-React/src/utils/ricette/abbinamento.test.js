@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   codiceDaNome, corrisponde, giorniAllaScadenza, pesoUrgenza, valuta, proponi, piuVeloci,
+  pianifica, valutaPiano, cambia, prossimiGiorni,
 } from "./abbinamento.js";
 import { RICETTE } from "../../data/ricette.js";
 
@@ -168,4 +169,82 @@ test("frigo vuoto: nessuna proposta, ma le 3 ricette più veloci come alternativ
   assert.equal(alt.length, Math.min(3, RICETTE.length));
   for (let i = 1; i < alt.length; i++) assert.ok(alt[i - 1].ricetta.tempoMin <= alt[i].ricetta.tempoMin);
   assert.ok(alt.every(p => p.manca.length > 0));
+});
+
+// ── Piano settimanale ──────────────────────────────────────────
+
+const GIORNI = prossimiGiorni(7, OGGI);
+const idRicette = (piano) => Object.fromEntries(Object.entries(piano).map(([d, p]) => [d, p?.ricetta.id ?? null]));
+
+test("prossimiGiorni: 7 date consecutive da oggi, anche a cavallo del mese", () => {
+  assert.deepEqual(GIORNI, ["2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14", "2026-12-15", "2026-12-16"]);
+  assert.deepEqual(prossimiGiorni(3, new Date(2026, 11, 30)), ["2026-12-30", "2026-12-31", "2027-01-01"]);
+});
+
+test("ogni alimento è prenotato da un solo pasto: una mozzarella non vale per due giorni", () => {
+  const ricette = [ricetta("CAPRESE", [ing("mozzarella")]), ricetta("PIZZA", [ing("mozzarella")])];
+  const piano = pianifica([alimento("Mozzarella", { baseId: "mozzarella" })], GIORNI.slice(0, 2), { ricette });
+  const scelte = Object.values(idRicette(piano));
+  assert.equal(scelte.filter(Boolean).length, 1);
+  assert.equal(scelte[1], null, "il secondo giorno resta vuoto");
+});
+
+test("la stessa ricetta non si ripete nella settimana", () => {
+  const ricette = [ricetta("FRITTATA", [ing("uova")])];
+  const frigo = [alimento("Uova", { baseId: "uova" }), alimento("Uova", { baseId: "uova" })];
+  assert.deepEqual(Object.values(idRicette(pianifica(frigo, GIORNI.slice(0, 2), { ricette }))), ["FRITTATA", null]);
+});
+
+test("per il giorno G non conta un alimento che sarà scaduto in G", () => {
+  const ricette = [ricetta("A", [ing("uova")])];
+  const frigo = [alimento("Uova", { baseId: "uova", scadenza: tra(1) })];
+  // Tra 2 giorni le uova saranno scadute: niente proposta
+  assert.equal(pianifica(frigo, [GIORNI[2]], { ricette })[GIORNI[2]], null);
+  assert.equal(pianifica(frigo, [GIORNI[1]], { ricette })[GIORNI[1]].ricetta.id, "A");
+});
+
+test("ogni giorno prima ciò che scade prima, con l'urgenza calcolata rispetto a quel giorno", () => {
+  const ricette = [ricetta("ZUCCHINE", [ing("zucchine")], { tempoMin: 10 }), ricetta("UOVA", [ing("uova")], { tempoMin: 50 })];
+  const frigo = [alimento("Zucchine", { baseId: "zucchine" }), alimento("Uova", { baseId: "uova", scadenza: tra(1) })];
+  const piano = idRicette(pianifica(frigo, GIORNI.slice(0, 2), { ricette }));
+  // Oggi vince UOVA (scadono domani) anche se ZUCCHINE è più veloce
+  assert.deepEqual(Object.values(piano), ["UOVA", "ZUCCHINE"]);
+});
+
+test("i giorni fissati si rispettano e prenotano i loro alimenti per primi", () => {
+  const ricette = [ricetta("CAPRESE", [ing("mozzarella")]), ricetta("PIZZA", [ing("mozzarella")], { tempoMin: 5 })];
+  const frigo = [alimento("Mozzarella", { baseId: "mozzarella" })];
+  const piano = idRicette(pianifica(frigo, GIORNI.slice(0, 3), { ricette, fissati: { [GIORNI[2]]: "CAPRESE" } }));
+  assert.deepEqual(Object.values(piano), [null, null, "CAPRESE"]);
+});
+
+test("le ricette escluse (già cucinate) non vengono riproposte", () => {
+  const ricette = [ricetta("A", [ing("uova")]), ricetta("B", [ing("uova")], { tempoMin: 30 })];
+  const piano = idRicette(pianifica([alimento("Uova", { baseId: "uova" })], [GIORNI[0]], { ricette, esclusi: ["A"] }));
+  assert.equal(piano[GIORNI[0]], "B");
+});
+
+test("valutaPiano: un alimento prenotato da un giorno risulta mancante negli altri", () => {
+  const ricette = [ricetta("CAPRESE", [ing("mozzarella")]), ricetta("PIZZA", [ing("mozzarella"), ing("farina_00")])];
+  const frigo = [alimento("Mozzarella", { baseId: "mozzarella" })];
+  const { valutazioni } = valutaPiano(frigo, [
+    { data: GIORNI[0], ricettaId: "PIZZA" },
+    { data: GIORNI[1], ricettaId: "CAPRESE", fissato: true },
+  ], { ricette });
+  assert.equal(valutazioni.get(GIORNI[1]).completa, true, "il giorno fissato prende la mozzarella");
+  assert.deepEqual(valutazioni.get(GIORNI[0]).manca.map(i => i.codice), ["mozzarella", "farina_00"]);
+});
+
+test("cambia: passa alla proposta successiva senza usare ricette degli altri giorni", () => {
+  const ricette = ["A", "B", "C"].map((id, i) => ricetta(id, [ing("uova")], { tempoMin: 10 * (i + 1) }));
+  const frigo = [alimento("Uova", { baseId: "uova" }), alimento("Uova", { baseId: "uova" })];
+  const piano = [{ data: GIORNI[0], ricettaId: "A" }, { data: GIORNI[1], ricettaId: "B" }];
+  assert.equal(cambia(frigo, piano, GIORNI[0], { ricette }).ricetta.id, "C");
+  assert.equal(cambia(frigo, [{ data: GIORNI[0], ricettaId: "C" }, piano[1]], GIORNI[0], { ricette }).ricetta.id, "A");
+  // Con una sola ricetta possibile non c'è alternativa
+  assert.equal(cambia(frigo, [{ data: GIORNI[0], ricettaId: "A" }], GIORNI[0], { ricette: [ricette[0]] }), null);
+});
+
+test("un giorno può restare vuoto: frigo vuoto, piano tutto vuoto", () => {
+  assert.ok(Object.values(pianifica([], GIORNI)).every(p => p === null));
 });

@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import { useLingua } from "../utils/i18n.jsx";
 import { usePersistedState } from "../utils/usePersistedState";
 import { cercaProposte } from "../utils/ricette/fonte";
-import { giorniAllaScadenza, scaduto } from "../utils/ricette/abbinamento";
-import { aggiungiIngredientiALista, avvisoScadenza, emojiIngrediente, inLista } from "../utils/ricette/interfaccia";
+import { giorniAllaScadenza, isoDaData, prossimiGiorni, scaduto, valutaPiano } from "../utils/ricette/abbinamento";
+import { aggiungiIngredientiALista, inLista } from "../utils/ricette/interfaccia";
 import SchedeFrigo from "./SchedeFrigo";
 import DettaglioRicetta from "./DettaglioRicetta";
+import PianoSettimana, { PASTO, assegnazioniDel, conCena } from "./PianoSettimana";
+import { MetaRicetta, UsaManca } from "./RicettaParti";
 
 const TEMPI = [20, 40];
 
@@ -14,9 +16,19 @@ export default function CosaCucino({ frigo, setFrigo, lista, onAggiungiLista, on
   const [vegetariana, setVegetariana] = useState(false);
   const [tempoMax, setTempoMax] = useState(null);
   const [risultato, setRisultato] = useState({ proposte: [], alternative: [] });
-  const [aperta, setAperta] = useState(null);       // id della ricetta aperta nel dettaglio
+  const [vista, setVista] = useState("stasera");    // "stasera" | "settimana"
+  const [aperta, setAperta] = useState(null);       // { ricettaId, data } della ricetta aperta nel dettaglio
   const [messaggio, setMessaggio] = useState("");
   const [, setConsumi] = usePersistedState("ss_consumi", []);
+  const [piano, setPiano] = usePersistedState("ss_piano_pasti", {});
+  const oggiIso = isoDaData(new Date());
+
+  // I giorni passati del piano si eliminano all'apertura
+  useEffect(() => {
+    if (Object.keys(piano).some(d => d < oggiIso)) {
+      setPiano(prev => Object.fromEntries(Object.entries(prev).filter(([d]) => d >= oggiIso)));
+    }
+  }, [piano, oggiIso, setPiano]);
 
   const disponibili = frigo.filter(a => !scaduto(a));
   const ciSonoScaduti = disponibili.length < frigo.length;
@@ -41,10 +53,8 @@ export default function CosaCucino({ frigo, setFrigo, lista, onAggiungiLista, on
   const registraCucinato = (ricetta, alimentiUsati) => {
     const ids = new Set(alimentiUsati.map(a => a.id));
     setFrigo(prev => prev.filter(a => !ids.has(a.id)));
-    const oggi = new Date();
-    const dataLocale = `${oggi.getFullYear()}-${String(oggi.getMonth() + 1).padStart(2, "0")}-${String(oggi.getDate()).padStart(2, "0")}`;
     setConsumi(prev => [{
-      data: dataLocale,
+      data: oggiIso,
       ricettaId: ricetta.id,
       alimenti: alimentiUsati.map(a => a.nome),
       // "Salvati dallo spreco": usati quando mancavano al massimo 2 giorni alla scadenza
@@ -52,11 +62,23 @@ export default function CosaCucino({ frigo, setFrigo, lista, onAggiungiLista, on
     }, ...prev].slice(0, 500));
     const n = alimentiUsati.length;
     setMessaggio(n > 0 ? `${t("cc_buon_appetito")} ${n} ${t(n === 1 ? "cc_tolti_1" : "cc_tolti_n")}` : t("cc_buon_appetito"));
+    // Se la cena era nel piano (il giorno da cui la si è aperta, oppure
+    // stasera con la stessa ricetta) la si segna come fatta.
+    const giorno = aperta?.data ?? (piano[oggiIso]?.[PASTO]?.ricettaId === ricetta.id ? oggiIso : null);
+    if (giorno && piano[giorno]?.[PASTO]) {
+      setPiano(prev => prev[giorno]?.[PASTO] ? conCena(prev, giorno, { ...prev[giorno][PASTO], fatto: true }) : prev);
+    }
     setAperta(null);
   };
 
   const tutte = [...risultato.proposte, ...risultato.alternative];
-  const propostaAperta = aperta && tutte.find(p => p.ricetta.id === aperta);
+  let propostaAperta = null;
+  if (aperta?.data) {
+    const attive = assegnazioniDel(piano, prossimiGiorni(7)).filter(a => !a.fatto);
+    propostaAperta = valutaPiano(frigo, attive).valutazioni.get(aperta.data) ?? null;
+  } else if (aperta) {
+    propostaAperta = tutte.find(p => p.ricetta.id === aperta.ricettaId) ?? null;
+  }
   if (propostaAperta) {
     return (
       <DettaglioRicetta
@@ -65,6 +87,7 @@ export default function CosaCucino({ frigo, setFrigo, lista, onAggiungiLista, on
         onAggiungiMancanti={aggiungiMancanti}
         onCucinato={registraCucinato}
         onBack={() => setAperta(null)}
+        key={`${aperta.ricettaId}-${aperta.data ?? ""}`}
         messaggio={messaggio}
       />
     );
@@ -84,9 +107,26 @@ export default function CosaCucino({ frigo, setFrigo, lista, onAggiungiLista, on
         </div>
       </div>
 
+      <div className="piano-tabs cc-viste" role="tablist" aria-label={t("cc_titolo")}>
+        {[["stasera", "🌙", "cc_stasera"], ["settimana", "📅", "cc_settimana"]].map(([id, icona, chiave]) => (
+          <button key={id} id={`cc-tab-${id}`} role="tab" aria-selected={vista === id} aria-controls="cc-pannello"
+            className={`piano-tab ${vista === id ? "active" : ""}`} onClick={() => setVista(id)}>
+            <span aria-hidden="true">{icona}</span> {t(chiave)}
+          </button>
+        ))}
+      </div>
+
       <p className="cc-messaggio" role="status" aria-live="polite">{messaggio}</p>
 
-      {frigoVuoto ? (
+      <div id="cc-pannello" role="tabpanel" aria-labelledby={`cc-tab-${vista}`}>
+      {vista === "settimana" ? (
+        <PianoSettimana
+          frigo={frigo} piano={piano} setPiano={setPiano} lista={lista}
+          onAggiungiMancanti={aggiungiMancanti}
+          onApri={(data) => setAperta({ ricettaId: piano[data][PASTO].ricettaId, data })}
+          avvisa={setMessaggio}
+        />
+      ) : frigoVuoto ? (
         <div className="cc-vuoto">
           <div className="cc-vuoto-icona" aria-hidden="true">🧊</div>
           <h2 className="cc-vuoto-titolo">{t("cc_frigo_vuoto_titolo")}</h2>
@@ -119,12 +159,13 @@ export default function CosaCucino({ frigo, setFrigo, lista, onAggiungiLista, on
           <ul className="cc-lista">
             {(risultato.proposte.length ? risultato.proposte : risultato.alternative).map(p => (
               <li key={p.ricetta.id}>
-                <CardRicetta proposta={p} lista={lista} onApri={() => setAperta(p.ricetta.id)} onAggiungiMancanti={aggiungiMancanti} />
+                <CardRicetta proposta={p} lista={lista} onApri={() => setAperta({ ricettaId: p.ricetta.id, data: null })} onAggiungiMancanti={aggiungiMancanti} />
               </li>
             ))}
           </ul>
         </>
       )}
+      </div>
     </div>
   );
 }
@@ -141,39 +182,8 @@ function CardRicetta({ proposta, lista, onApri, onAggiungiMancanti }) {
         <h2 className="cc-card-nome" id={idTitolo}>{ricetta.nome}</h2>
         {completa && <span className="cc-badge">✓ {t("cc_subito")}</span>}
       </div>
-      <p className="cc-card-meta">
-        {t("cc_p_" + ricetta.portata)} · <span aria-hidden="true">⏱</span> {ricetta.tempoMin} min · {t("cc_d_" + ricetta.difficolta)}
-        {ricetta.vegetariana && <> · <span aria-hidden="true">🌱</span> {t("cc_vegetariana")}</>}
-      </p>
-
-      {usa.length > 0 && (
-        <div className="cc-riga">
-          <span className="cc-etichetta">{t("cc_usa")}:</span>
-          <ul className="cc-alimenti">
-            {usa.map(a => {
-              const avviso = avvisoScadenza(a, t);
-              return (
-                <li key={a.id} className={avviso ? "cc-alimento cc-alimento--scade" : "cc-alimento"}>
-                  <span aria-hidden="true">{a.emoji || "🍽️"}</span> {a.nome}{avviso && <> · {avviso}</>}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
-
-      {manca.length > 0 && (
-        <div className="cc-riga">
-          <span className="cc-etichetta">{t("cc_ti_manca")}:</span>
-          <ul className="cc-alimenti">
-            {manca.map(ing => (
-              <li key={ing.codice ?? ing.nome} className="cc-alimento cc-alimento--manca">
-                <span aria-hidden="true">{emojiIngrediente(ing)}</span> {ing.nome}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <MetaRicetta ricetta={ricetta} />
+      <UsaManca usa={usa} manca={manca} />
 
       <div className="cc-card-azioni">
         <button className="cc-btn cc-btn--pieno" onClick={onApri}>{t("cc_vedi")}</button>

@@ -187,3 +187,108 @@ export function piuVeloci(frigo, opzioni = {}) {
     .slice(0, n)
     .map(r => valuta(r, frigo, { oggi }));
 }
+
+// ── Piano settimanale ───────────────────────────────────────────
+//
+// Regola prudente: ogni alimento del frigo può essere "prenotato" da un
+// solo pasto del piano. Non conoscendo le quantità, due mozzarelle non
+// vengono promesse a lunedì e martedì.
+// Per il giorno G un alimento che sarà scaduto in G non è disponibile, e
+// l'urgenza si calcola rispetto a G (valuta() riceve G come "oggi").
+
+/** "YYYY-MM-DD" → mezzanotte locale di quel giorno. */
+export function dataDaIso(iso) {
+  const [a, m, g] = String(iso).split("-").map(Number);
+  return new Date(a, m - 1, g);
+}
+
+/** Data locale → "YYYY-MM-DD". */
+export function isoDaData(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** I `n` giorni a partire da `oggi`, come "YYYY-MM-DD". */
+export function prossimiGiorni(n = 7, oggi = new Date()) {
+  const base = mezzanotte(oggi);
+  return Array.from({ length: n }, (_, i) => isoDaData(new Date(base.getFullYear(), base.getMonth(), base.getDate() + i)));
+}
+
+/** Proposte valide per un giorno, escludendo alimenti già prenotati e ricette già usate. */
+function proposteDelGiorno(frigo, data, prenotati, usate, opzioni) {
+  const { ricette = RICETTE } = opzioni;
+  const liberi = frigo.filter(a => !prenotati.has(a.id));
+  return filtra(ricette, opzioni)
+    .filter(r => !usate.has(r.id))
+    .map(r => valuta(r, liberi, { oggi: dataDaIso(data) }))
+    .filter(p => p.principaliPresenti > 0)
+    .sort(confronta);
+}
+
+const prenota = (prenotati, proposta) => proposta?.usa.forEach(a => prenotati.add(a.id));
+
+/**
+ * Valuta le cene già decise (es. salvate nel piano) applicando le
+ * prenotazioni: prima i giorni fissati, poi gli altri in ordine di data.
+ *
+ * @param assegnazioni [{ data, ricettaId, fissato }]  (giorni non ancora fatti)
+ * @returns {{ valutazioni: Map<data, proposta|null>, prenotati: Set<idAlimento> }}
+ *   null se la ricetta non esiste più nel ricettario
+ */
+export function valutaPiano(frigo, assegnazioni, { ricette = RICETTE } = {}) {
+  const perId = new Map(ricette.map(r => [r.id, r]));
+  const ordinate = [...assegnazioni].sort((x, y) =>
+    (Number(!!y.fissato) - Number(!!x.fissato)) || x.data.localeCompare(y.data));
+  const prenotati = new Set();
+  const valutazioni = new Map();
+  for (const a of ordinate) {
+    const ricetta = perId.get(a.ricettaId);
+    if (!ricetta) { valutazioni.set(a.data, null); continue; }
+    const p = valuta(ricetta, frigo.filter(x => !prenotati.has(x.id)), { oggi: dataDaIso(a.data) });
+    prenota(prenotati, p);
+    valutazioni.set(a.data, p);
+  }
+  return { valutazioni, prenotati };
+}
+
+/**
+ * Piano greedy, giorno per giorno.
+ *
+ * @param giorni            date "YYYY-MM-DD" da pianificare, in ordine
+ * @param opzioni.fissati   { data: ricettaId } scelti dall'utente: si
+ *                          rispettano e prenotano i loro alimenti per primi
+ * @param opzioni.esclusi   ricette da non usare (es. già cucinate questa settimana)
+ * @returns { data: proposta | null }  null = niente di sensato da proporre
+ */
+export function pianifica(frigo, giorni, opzioni = {}) {
+  const { fissati = {}, esclusi = [] } = opzioni;
+  const assegnati = giorni.filter(d => fissati[d]).map(d => ({ data: d, ricettaId: fissati[d], fissato: true }));
+  const { valutazioni, prenotati } = valutaPiano(frigo, assegnati, opzioni);
+  const usate = new Set([...esclusi, ...assegnati.map(a => a.ricettaId)]);
+
+  const piano = {};
+  for (const data of giorni) {
+    if (fissati[data]) { piano[data] = valutazioni.get(data); continue; }
+    const scelta = proposteDelGiorno(frigo, data, prenotati, usate, { ...opzioni, esclusi: [] })[0] ?? null;
+    if (scelta) { prenota(prenotati, scelta); usate.add(scelta.ricetta.id); }
+    piano[data] = scelta;
+  }
+  return piano;
+}
+
+/**
+ * "Cambia": la proposta successiva per un giorno del piano, tenendo conto
+ * degli alimenti prenotati dagli altri giorni e senza ripetere ricette.
+ *
+ * @param assegnazioni [{ data, ricettaId, fissato, fatto }] tutto il piano
+ * @returns la nuova proposta, o null se non c'è un'alternativa
+ */
+export function cambia(frigo, assegnazioni, data, opzioni = {}) {
+  const altre = assegnazioni.filter(a => a.data !== data);
+  const { prenotati } = valutaPiano(frigo, altre.filter(a => !a.fatto), opzioni);
+  const usate = new Set(altre.map(a => a.ricettaId));
+  const attuale = assegnazioni.find(a => a.data === data)?.ricettaId;
+  const candidate = proposteDelGiorno(frigo, data, prenotati, usate, opzioni);
+  const i = candidate.findIndex(p => p.ricetta.id === attuale);
+  const prossima = candidate[(i + 1) % Math.max(candidate.length, 1)];
+  return prossima && prossima.ricetta.id !== attuale ? prossima : null;
+}

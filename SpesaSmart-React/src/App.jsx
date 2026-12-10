@@ -506,7 +506,7 @@ export default function App() {
             spesaAttiva={spesaAttiva} numPresi={numPresi}
             onAggiungi={aggiungiLista} onAggiungiLibero={aggiungiDaFrigo} onIniziaSpesa={iniziaSpesa}
             onCategoriaClick={navigaCat} onProdottoClick={navigaProd}
-            onVaiLista={() => naviga("lista")} onVaiScadenze={() => naviga("notifiche")} onVaiFrigo={() => naviga("sp")}
+            onVaiLista={() => naviga("lista")} onVaiScadenze={() => naviga("notifiche")} onVaiFrigo={() => naviga("sp")} onVaiCucina={() => naviga("cucina")}
             onApriGruppo={id => { setGruppoDaAprire(id); naviga("gruppi"); }}
             onVaiGruppi={() => { setGruppoDaAprire(null); naviga("gruppi"); }}
           />
