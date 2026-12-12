@@ -11,12 +11,13 @@ const conOrigine = (p) => ({ ...p, origine: "spesasmart" });
 
 /**
  * @param frigo    alimenti del frigo personale
- * @param opzioni  { vegetariana, tempoMax, esclusi, oggi }
+ * @param opzioni  { vegetariana, tempoMax, esclusi, oggi, richiesti }
  * @returns {Promise<{ proposte: Array, alternative: Array }>}
- *   alternative: le ricette più veloci, solo se non ci sono proposte
+ *   alternative: le ricette più veloci, solo se non ci sono proposte e non
+ *   si stanno cercando ricette per alimenti precisi (`richiesti`)
  */
 export async function cercaProposte(frigo, opzioni = {}) {
   const proposte = proponi(frigo, opzioni).map(conOrigine);
-  const alternative = proposte.length ? [] : piuVeloci(frigo, { ...opzioni, n: 3 }).map(conOrigine);
+  const alternative = proposte.length || opzioni.richiesti?.length ? [] : piuVeloci(frigo, { ...opzioni, n: 3 }).map(conOrigine);
   return { proposte, alternative };
 }

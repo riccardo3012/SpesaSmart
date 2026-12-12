@@ -48,24 +48,50 @@ export function cancellaMeta(uid) {
 
 // ── Lettura (una sola richiesta anche se più chiavi la chiedono) ─
 
-let letturaInCorso = null;
-let ultimaLettura = { quando: 0, dati: null };
+// Tutto ciò che resta in memoria (copia scaricata, richiesta in corso, coda
+// degli invii) è legato all'utente: chi accede dopo sullo stesso dispositivo
+// non deve mai ricevere o inviare i dati di chi c'era prima.
 
-function scaricaTutto() {
-  if (Date.now() - ultimaLettura.quando < VALIDITA_LETTURA_MS) return Promise.resolve(ultimaLettura.dati);
-  if (!letturaInCorso) {
-    letturaInCorso = apiSyncLeggi()
-      .then((dati) => { ultimaLettura = { quando: Date.now(), dati: dati || {} }; return ultimaLettura.dati; })
-      .finally(() => { letturaInCorso = null; });
+/** Id dell'utente collegato, oppure "ospite". */
+export function uidCorrente() {
+  try {
+    const u = JSON.parse(localStorage.getItem("spesasmart_utente") || "null");
+    return u && u.id ? String(u.id) : "ospite";
+  } catch {
+    return "ospite";
   }
-  return letturaInCorso;
 }
+
+const UTENTE_CAMBIATO = "utente cambiato";
+const letture = new Map(); // uid → { quando, dati, inCorso }
+
+function scaricaTutto(uid) {
+  if (uidCorrente() !== uid) return Promise.reject(new Error(UTENTE_CAMBIATO));
+  const c = letture.get(uid) ?? { quando: 0, dati: null, inCorso: null };
+  letture.set(uid, c);
+  if (Date.now() - c.quando < VALIDITA_LETTURA_MS) return Promise.resolve(c.dati);
+  if (!c.inCorso) {
+    c.inCorso = apiSyncLeggi()
+      .then((dati) => {
+        // Risposta arrivata dopo un cambio di account: la si scarta.
+        if (uidCorrente() !== uid) throw new Error(UTENTE_CAMBIATO);
+        c.quando = Date.now();
+        c.dati = dati || {};
+        return c.dati;
+      })
+      .finally(() => { c.inCorso = null; });
+  }
+  return c.inCorso;
+}
+
+const invalidaLettura = (uid) => { const c = letture.get(uid); if (c) c.quando = 0; };
 
 // Un invio alla volta per chiave: il secondo parte dalla versione del primo.
 const coda = {};
-const inCoda = (chiave, lavoro) => {
-  const prossimo = (coda[chiave] || Promise.resolve()).then(lavoro, lavoro);
-  coda[chiave] = prossimo.catch(() => {});
+const inCoda = (uid, chiave, lavoro) => {
+  const k = `${uid}:${chiave}`;
+  const prossimo = (coda[k] || Promise.resolve()).then(lavoro, lavoro);
+  coda[k] = prossimo.catch(() => {});
   return prossimo;
 };
 
@@ -77,22 +103,25 @@ const inCoda = (chiave, lavoro) => {
  * @param applica     funzione che sostituisce il valore locale
  */
 export function invia({ uid, chiave, leggiLocale, applica }) {
-  return inCoda(chiave, async () => {
+  return inCoda(uid, chiave, async () => {
     for (let tentativo = 0; tentativo < TENTATIVI_MASSIMI; tentativo++) {
+      // Se nel frattempo è cambiato l'account, i dati di questo utente non
+      // vanno più inviati (partirebbero con le credenziali dell'altro).
+      if (uidCorrente() !== uid) return;
       const meta = leggiMeta(uid, chiave);
       const valore = leggiLocale();
       if (meta && uguali(valore, meta.base)) return; // niente di nuovo da inviare
       try {
         const r = await apiSyncSalva(chiave, valore, meta ? meta.versione : null);
         scriviMeta(uid, chiave, { versione: r.versione, base: r.valore });
-        ultimaLettura.quando = 0;
+        invalidaLettura(uid);
         return;
       } catch (e) {
         if (e.status !== 409) return; // offline o errore: si riprova al prossimo allineamento
         let copia = e.dati && "versione" in e.dati ? e.dati : null;
         if (!copia) {
-          ultimaLettura.quando = 0;
-          copia = (await scaricaTutto())[chiave];
+          invalidaLettura(uid);
+          try { copia = (await scaricaTutto(uid))[chiave]; } catch { return; }
           if (!copia) continue;
         }
         const unito = unisci(meta ? meta.base : null, leggiLocale(), copia.valore);
@@ -110,7 +139,7 @@ export function invia({ uid, chiave, leggiLocale, applica }) {
 export async function allinea({ uid, chiave, leggiLocale, applica, valoreIniziale }) {
   let dati;
   try {
-    dati = await scaricaTutto();
+    dati = await scaricaTutto(uid);
   } catch {
     return; // offline: si riproverà
   }

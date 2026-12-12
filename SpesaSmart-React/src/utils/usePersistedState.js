@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { allinea, invia, leggiMeta, uguali, unisci, cancellaMeta, RITARDO_INVIO_MS } from "./sincronizzazione";
+import { allinea, invia, leggiMeta, uguali, cancellaMeta, uidCorrente, RITARDO_INVIO_MS } from "./sincronizzazione";
+import { portaDatiOspite } from "./datiOspite";
 
 /**
  * Restituisce l'identificativo dell'utente attualmente connesso,
@@ -9,16 +10,7 @@ import { allinea, invia, leggiMeta, uguali, unisci, cancellaMeta, RITARDO_INVIO_
  * lo stesso dispositivo: senza questo, chi accede dopo vedrebbe
  * la lista e il frigo di chi c'era prima.
  */
-export function idUtenteCorrente() {
-  try {
-    const raw = localStorage.getItem("spesasmart_utente");
-    if (!raw) return "ospite";
-    const u = JSON.parse(raw);
-    return u && u.id ? String(u.id) : "ospite";
-  } catch {
-    return "ospite";
-  }
-}
+export const idUtenteCorrente = uidCorrente;
 
 /** Costruisce la chiave completa, distinta per utente. */
 function chiaveCompleta(chiave) {
@@ -58,19 +50,10 @@ export function usePersistedState(chiave, valoreIniziale, { sincronizza = null }
     const controlla = () => {
       const attuale = idUtenteCorrente();
       if (attuale !== utenteId) {
-        let nuovo = leggi(attuale);
-        // Primo accesso da ospite: quanto inserito senza account passa
-        // all'account (unito a quello che c'è già), e l'ospite si svuota.
-        if (sincronizza && utenteId === "ospite" && attuale !== "ospite") {
-          const ospite = leggi("ospite");
-          if (!uguali(ospite, valoreIniziale)) {
-            nuovo = unisci(null, nuovo, ospite);
-            try {
-              localStorage.setItem(`${chiave}__u${attuale}`, JSON.stringify(nuovo));
-              localStorage.removeItem(`${chiave}__uospite`);
-            } catch {}
-          }
-        }
+        // Di norma il passaggio dei dati dell'ospite avviene già al login
+        // (salvaSessione); qui si ripete, senza effetti se è già avvenuto.
+        if (utenteId === "ospite" && attuale !== "ospite") portaDatiOspite(attuale);
+        const nuovo = leggi(attuale);
         setUtenteId(attuale);
         setValore(nuovo);
       }

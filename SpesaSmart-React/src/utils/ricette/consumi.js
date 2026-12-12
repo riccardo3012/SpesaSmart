@@ -1,7 +1,8 @@
 // Registro di ciò che esce dal frigo (chiave ss_consumi, sincronizzata).
 // Funzioni pure: si provano con `npm test`.
 //
-// Voci:
+// Voci (ognuna con un "id" univoco, così due voci uguali nello stesso
+// giorno restano due anche quando la sincronizzazione unisce i registri):
 //   { data, tipo: "cucinato", ricettaId, alimenti: [nomi], salvati }
 //   { data, tipo: "consumato", alimenti: [nome], salvati }   tolto dal frigo a mano
 //   { data, tipo: "buttato",   alimenti: [nome], salvati: 0 }
@@ -17,10 +18,16 @@ const salvato = (a, oggi) => {
   return g !== null && g >= 0 && g <= 2;
 };
 
+/** Id univoco di una voce: momento + parte casuale. */
+export function nuovoId() {
+  const casuale = globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+  return `c${Date.now().toString(36)}-${casuale}`;
+}
+
 /** Voce per "Ho cucinato". */
 export function voceCucinato(ricettaId, alimenti, oggi = new Date()) {
   return {
-    data: isoDaData(oggi), tipo: "cucinato", ricettaId,
+    id: nuovoId(), data: isoDaData(oggi), tipo: "cucinato", ricettaId,
     alimenti: alimenti.map(a => a.nome),
     salvati: alimenti.filter(a => salvato(a, oggi)).length,
   };
@@ -29,7 +36,7 @@ export function voceCucinato(ricettaId, alimenti, oggi = new Date()) {
 /** Voce per un alimento tolto dal frigo a mano: tipo "consumato" o "buttato". */
 export function voceTolto(alimento, tipo, oggi = new Date()) {
   return {
-    data: isoDaData(oggi), tipo,
+    id: nuovoId(), data: isoDaData(oggi), tipo,
     alimenti: [alimento.nome],
     salvati: tipo === "consumato" && salvato(alimento, oggi) ? 1 : 0,
   };

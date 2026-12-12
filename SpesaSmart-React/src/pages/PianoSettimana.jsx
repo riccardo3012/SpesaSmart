@@ -18,6 +18,18 @@ export function assegnazioniDel(piano, giorni, pasti = ["cena"]) {
   return giorni.flatMap(d => pasti.filter(p => piano[d]?.[p]).map(p => ({ chiave: chiavePasto(d, p), data: d, pasto: p, ...piano[d][p] })));
 }
 
+/**
+ * I pasti del piano ancora da fare, per valutare prenotazioni e ripetizioni.
+ * Anche quelli nascosti (il pranzo, se non è attivo) restano nel piano:
+ * contano come fissati, così tengono da parte i loro alimenti e la loro
+ * ricetta non viene riproposta in un altro pasto.
+ */
+export function pianoAttivo(piano, giorni, pasti) {
+  return assegnazioniDel(piano, giorni, PASTI)
+    .filter(a => !a.fatto)
+    .map(a => (pasti.includes(a.pasto) ? a : { ...a, fissato: true }));
+}
+
 /** Copia del piano con il pasto indicato sostituito (null = tolto). */
 export function conPasto(piano, data, pasto, valore) {
   const nuovo = { ...piano };
@@ -27,21 +39,27 @@ export function conPasto(piano, data, pasto, valore) {
   return nuovo;
 }
 
-export default function PianoSettimana({ frigo, piano, setPiano, pasti, conPranzo, setConPranzo, lista, onAggiungiMancanti, onApri, avvisa }) {
+export default function PianoSettimana({ frigo, piano, setPiano, pasti, conPranzo, setConPranzo, lista, onAggiungiMancanti, onApri, avvisa, oggi }) {
   const { t, lingua } = useLingua();
-  const giorni = prossimiGiorni(7);
-  const assegnazioni = assegnazioniDel(piano, giorni, pasti);
-  const { valutazioni } = valutaPiano(frigo, assegnazioni.filter(a => !a.fatto));
+  const giorni = prossimiGiorni(7, oggi ? dataDaIso(oggi) : new Date());
+  const tutte = assegnazioniDel(piano, giorni, PASTI);      // anche i pasti nascosti
+  const attive = pianoAttivo(piano, giorni, pasti);
+  const visibile = (a) => pasti.includes(a.pasto);
+  const { valutazioni: tutteValutazioni } = valutaPiano(frigo, attive);
+  const valutazioni = new Map([...tutteValutazioni].filter(([k]) => pasti.some(p => k.endsWith(`|${p}`))));
   const formato = new Intl.DateTimeFormat(lingua, { weekday: "long", day: "numeric", month: "short" });
 
   const mancanti = [...valutazioni.values()].filter(Boolean).flatMap(p => p.manca);
   const tuttoInLista = mancanti.every(ing => inLista(lista, ing));
 
   const proponiSettimana = () => {
+    // Si ripianificano solo i pasti visibili; quelli nascosti entrano come
+    // fissati (vedi pianoAttivo) e non vengono toccati.
+    const nascosti = attive.filter(a => !visibile(a)).map(({ chiave, data, pasto }) => ({ chiave, data, pasto }));
     const daPianificare = giorni.flatMap(d => pasti.filter(p => !piano[d]?.[p]?.fatto).map(p => ({ chiave: chiavePasto(d, p), data: d, pasto: p })));
-    const fissati = Object.fromEntries(assegnazioni.filter(a => a.fissato && !a.fatto).map(a => [a.chiave, a.ricettaId]));
-    const esclusi = assegnazioni.filter(a => a.fatto).map(a => a.ricettaId);
-    const proposto = pianificaPasti(frigo, daPianificare, { fissati, esclusi });
+    const fissati = Object.fromEntries(attive.filter(a => a.fissato).map(a => [a.chiave, a.ricettaId]));
+    const esclusi = tutte.filter(a => a.fatto).map(a => a.ricettaId);
+    const proposto = pianificaPasti(frigo, [...daPianificare, ...nascosti], { fissati, esclusi });
     let nuovo = piano;
     let nuove = 0;
     for (const { chiave, data, pasto } of daPianificare) {
@@ -55,7 +73,7 @@ export default function PianoSettimana({ frigo, piano, setPiano, pasti, conPranz
   };
 
   const cambiaPasto = (data, pasto) => {
-    const p = cambia(frigo, assegnazioni, chiavePasto(data, pasto));
+    const p = cambia(frigo, [...attive, ...tutte.filter(a => a.fatto)], chiavePasto(data, pasto));
     if (!p) { avvisa(t("cc_niente_altro")); return; }
     setPiano(conPasto(piano, data, pasto, { ricettaId: p.ricetta.id, fissato: false, fatto: false }));
   };

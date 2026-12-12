@@ -6,7 +6,15 @@
  * e le volte successive li serve da lì invece che dalla rete.
  */
 
-const CACHE = "spesasmart-v1";
+// Durante la build (vite.config.js, plugin "precacheServiceWorker") queste
+// due righe vengono riscritte: la versione cambia a ogni build diversa e
+// FILE_APP elenca i file JS/CSS generati da Vite, con il loro nome a hash.
+// Senza di loro, riaprendo l'app offline dopo la prima visita si vedeva
+// una pagina bianca: c'era l'HTML ma non il codice che la disegna.
+const VERSIONE = "sviluppo";
+const FILE_APP = [];
+
+const CACHE = `spesasmart-${VERSIONE}`;
 
 // File essenziali da salvare subito
 const FILE_BASE = [
@@ -18,15 +26,16 @@ const FILE_BASE = [
   "/icon-512.png",
 ];
 
-// ── Installazione: salva i file base ──────────────────────────
+// ── Installazione: salva l'app completa ───────────────────────
+// Se un file non si scarica l'installazione fallisce e il browser riprova
+// alla visita successiva: meglio che attivare una cache a metà, che offline
+// darebbe di nuovo la pagina bianca. Intanto resta attiva la versione
+// precedente (se c'è).
 self.addEventListener("install", (evento) => {
   evento.waitUntil(
     caches.open(CACHE)
-      .then((cache) => cache.addAll(FILE_BASE))
+      .then((cache) => cache.addAll([...FILE_BASE, ...FILE_APP]))
       .then(() => self.skipWaiting())
-      .catch(() => {
-        // Se qualche file non è raggiungibile, l'installazione prosegue comunque
-      })
   );
 });
 

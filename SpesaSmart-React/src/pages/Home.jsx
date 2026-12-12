@@ -6,6 +6,8 @@ import { cercaNelCatalogo, trovaEsatto, giaInLista, compratiSpesso, diStagione }
 import PulsanteVocale from "./PulsanteVocale";
 import CardGruppo from "./CardGruppo";
 import { cercaProposte } from "../utils/ricette/fonte";
+import { dataDaIso, idUrgenti } from "../utils/ricette/abbinamento";
+import { useOggi } from "../utils/useOggi";
 import { statisticheMese } from "../utils/ricette/consumi";
 
 /**
@@ -32,19 +34,21 @@ export default function Home({
     .filter(p => p.stato && ["scaduto", "oggi", "imminente"].includes(p.stato.tipo))
     .sort((a, b) => a.stato.giorni - b.stato.giorni);
 
-  // Ricette che usano almeno un alimento urgente (non scaduto): invito a "Cosa cucino?"
+  // Ricette che usano almeno un alimento urgente (non scaduto): invito a
+  // "Cosa cucino?". Il conteggio usa lo stesso filtro ("Con ciò che scade")
+  // con cui la pagina si apre, così il numero coincide.
   const [idee, setIdee] = useState(0);
-  const chiaveUrgenti = urgenti.filter(p => p.stato.tipo !== "scaduto").map(p => p.id).join(",");
+  const oggiIso = useOggi();
+  const chiaveUrgenti = idUrgenti(frigoProdotti, dataDaIso(oggiIso)).join(",");
   const conCucina = !!onVaiCucina;
   useEffect(() => {
-    const ids = new Set(chiaveUrgenti ? chiaveUrgenti.split(",") : []);
-    if (!ids.size || !conCucina) { setIdee(0); return; }
+    if (!chiaveUrgenti || !conCucina) { setIdee(0); return; }
     let attuale = true;
-    cercaProposte(frigoProdotti).then(({ proposte }) => {
-      if (attuale) setIdee(proposte.filter(p => p.usa.some(a => ids.has(String(a.id)))).length);
+    cercaProposte(frigoProdotti, { richiesti: chiaveUrgenti.split(","), oggi: dataDaIso(oggiIso) }).then(({ proposte }) => {
+      if (attuale) setIdee(proposte.length);
     });
     return () => { attuale = false; };
-  }, [frigoProdotti, chiaveUrgenti, conCucina]);
+  }, [frigoProdotti, chiaveUrgenti, conCucina, oggiIso]);
 
   // ── Suggerimenti ────────────────────────────────────────────
   const frequenti = compratiSpesso(storia);
@@ -91,7 +95,7 @@ export default function Home({
       </div>
 
       {idee > 0 && (
-        <button className="home-idee" onClick={onVaiCucina}>
+        <button className="home-idee" onClick={() => onVaiCucina({ conUrgenti: true })}>
           <span aria-hidden="true">🍳</span> {idee} {t(idee === 1 ? "home_idee_1" : "home_idee_n")} <span aria-hidden="true">→</span>
         </button>
       )}

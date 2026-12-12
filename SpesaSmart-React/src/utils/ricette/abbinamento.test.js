@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   codiceDaNome, corrisponde, giorniAllaScadenza, pesoUrgenza, valuta, proponi, piuVeloci,
-  pianifica, pianificaPasti, valutaPiano, cambia, prossimiGiorni,
+  pianifica, pianificaPasti, valutaPiano, cambia, prossimiGiorni, idUrgenti,
 } from "./abbinamento.js";
 import { RICETTE } from "../../data/ricette.js";
 
@@ -280,4 +280,31 @@ test("cambia funziona anche con le chiavi data|pasto", () => {
   const frigo = [alimento("Uova", { baseId: "uova" })];
   const piano = [{ ...pasto(GIORNI[0], "pranzo"), ricettaId: "A" }];
   assert.equal(cambia(frigo, piano, `${GIORNI[0]}|pranzo`, { ricette }).ricetta.id, "B");
+});
+
+// ── Filtro "Con ciò che scade" (Home → Cosa cucino?) ────────────
+
+test("idUrgenti: solo ciò che scade da oggi a 2 giorni, scaduti esclusi", () => {
+  const a = [alimento("Oggi", { scadenza: tra(0) }), alimento("Due", { scadenza: tra(2) }), alimento("Tre", { scadenza: tra(3) }),
+    alimento("Ieri", { scadenza: tra(-1) }), alimento("Senza")];
+  assert.deepEqual(idUrgenti(a, OGGI), [a[0].id, a[1].id]);
+});
+
+test("proponi con richiesti: solo le ricette che usano almeno uno di quegli alimenti", () => {
+  const ricette = [ricetta("POLLO", [ing("petto_pollo")]), ricetta("FRITTATA", [ing("uova")])];
+  const pollo = alimento("Pollo", { baseId: "petto_pollo", scadenza: tra(1) });
+  const frigo = [pollo, alimento("Uova", { baseId: "uova" })];
+  assert.equal(proponi(frigo, { oggi: OGGI, ricette }).length, 2);
+  assert.deepEqual(proponi(frigo, { oggi: OGGI, ricette, richiesti: [pollo.id] }).map(p => p.ricetta.id), ["POLLO"]);
+  assert.equal(proponi(frigo, { oggi: OGGI, ricette, richiesti: [] }).length, 2); // vuoto = nessun filtro
+});
+
+test("un pasto fissato fuori dai pasti da ripianificare (es. pranzo nascosto) non si ripete nelle cene", () => {
+  const ricette = [ricetta("CAPRESE", [ing("mozzarella")]), ricetta("FRITTATA", [ing("uova")])];
+  const frigo = [alimento("Mozzarella", { baseId: "mozzarella" }), alimento("Uova", { baseId: "uova" })];
+  const pranzo = pasto(GIORNI[0], "pranzo");
+  const piano = pianificaPasti(frigo, [pranzo, pasto(GIORNI[0], "cena"), pasto(GIORNI[1], "cena")], { ricette, fissati: { [pranzo.chiave]: "CAPRESE" } });
+  assert.equal(piano[pranzo.chiave].ricetta.id, "CAPRESE");
+  assert.equal(piano[`${GIORNI[0]}|cena`].ricetta.id, "FRITTATA");
+  assert.equal(piano[`${GIORNI[1]}|cena`], null);
 });

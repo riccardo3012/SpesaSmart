@@ -167,13 +167,26 @@ function filtra(ricette, { esclusi = [], vegetariana = false, tempoMax = null })
  * @param opzioni.vegetariana solo ricette vegetariane
  * @param opzioni.tempoMax    solo ricette entro questi minuti
  * @param opzioni.ricette     ricettario (predefinito: RICETTE)
+ * @param opzioni.richiesti   id di alimenti: solo ricette che ne usano almeno uno
  */
 export function proponi(frigo, opzioni = {}) {
-  const { oggi = new Date(), ricette = RICETTE } = opzioni;
+  const { oggi = new Date(), ricette = RICETTE, richiesti = null } = opzioni;
+  const voluti = richiesti?.length ? new Set(richiesti.map(String)) : null;
   return filtra(ricette, opzioni)
     .map(r => valuta(r, frigo, { oggi }))
     .filter(p => p.principaliPresenti > 0)
+    .filter(p => !voluti || p.usa.some(a => voluti.has(String(a.id))))
     .sort(confronta);
+}
+
+/**
+ * Gli id degli alimenti che scadono entro 2 giorni (oggi compreso, scaduti
+ * esclusi): quelli che "Cosa cucino?" e la Home invitano a usare per primi.
+ */
+export function idUrgenti(frigo = [], oggi = new Date()) {
+  return frigo
+    .filter(a => { const g = giorniAllaScadenza(a?.scadenza, oggi); return g != null && g >= 0 && g <= 2; })
+    .map(a => a.id);
 }
 
 /**

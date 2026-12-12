@@ -1,4 +1,5 @@
 import { traduci } from "./i18n.jsx";
+import { portaDatiOspite } from "./datiOspite.js";
 
 // ═══════════════════════════════════════════════════════════════
 // SERVIZIO API — comunicazione con il backend Spring Boot
@@ -38,6 +39,7 @@ const KEY_UTENTE  = "spesasmart_utente";
 export function salvaSessione(authResponse) {
   const { accessToken, refreshToken, expiresIn, refreshExpiresIn, utente } = authResponse;
   const scadenza = Date.now() + expiresIn * 1000; // expiresIn è in secondi
+  const eraOspite = !localStorage.getItem(KEY_UTENTE);
   localStorage.setItem(KEY_TOKEN, accessToken);
   localStorage.setItem(KEY_REFRESH, refreshToken);
   // Quando finisce davvero la sessione: senza questo dato l'app
@@ -47,6 +49,9 @@ export function salvaSessione(authResponse) {
   }
   localStorage.setItem(KEY_SCADENZA, String(scadenza));
   localStorage.setItem(KEY_UTENTE, JSON.stringify(utente));
+  // Primo accesso da ospite: tutto quanto inserito senza account passa
+  // all'account, prima che le schermate rileggano i dati.
+  if (eraOspite && utente && utente.id) portaDatiOspite(String(utente.id));
   // Avvisa i dati locali che l'utente è cambiato, così ricaricano
   // subito quelli giusti invece di attendere il controllo periodico
   try { window.dispatchEvent(new CustomEvent("spesasmart:utente-cambiato")); } catch {}

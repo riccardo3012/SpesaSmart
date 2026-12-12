@@ -133,7 +133,12 @@ export default function DettaglioRicetta({ proposta, lista, onAggiungiMancanti, 
             {tuttiInLista ? `✓ ${t("cc_gia_in_lista")}` : t("cc_aggiungi_mancanti")}
           </button>
         )}
-        <button className="cc-btn cc-btn--pieno" onClick={() => setCucinando(true)}>
+        <button className="cc-btn cc-btn--pieno" onClick={() => {
+          // Le spunte ripartono dagli alimenti abbinati adesso: se nel frattempo
+          // qualcosa è scaduto (es. dopo mezzanotte) non è più tra questi.
+          setSpuntati(new Set(abbinati.map(x => x.alimento.id)));
+          setCucinando(true);
+        }}>
           <span aria-hidden="true">🍽️</span> {t("cc_ho_cucinato")}
         </button>
       </div>
