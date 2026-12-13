@@ -96,6 +96,14 @@ if (typeof window !== "undefined") {
   });
 }
 
+// Tornata la rete: se il token è scaduto mentre si era offline, lo si
+// rinnova subito (la sincronizzazione riparte comunque da sola).
+if (typeof window !== "undefined") {
+  window.addEventListener("online", () => {
+    if (tokenGrezzo() && tokenScaduto() && getRefreshToken()) tokenValido().catch(() => {});
+  });
+}
+
 /**
  * Converte l'utente ricevuto dal server nella forma usata dall'interfaccia.
  *
@@ -156,6 +164,17 @@ function getRefreshToken() {
   return localStorage.getItem(KEY_REFRESH);
 }
 
+/**
+ * Rinnovo non riuscito per un problema di rete o del server, non perché
+ * la sessione non è più valida: chi lo riceve NON deve cancellare la
+ * sessione (si perderebbero dalla vista frigo e lista dell'account).
+ */
+function erroreTemporaneo() {
+  const e = new Error(traduci("err_server_irraggiungibile"));
+  e.temporaneo = true;
+  return e;
+}
+
 // Evita rinnovi paralleli DENTRO la stessa scheda: se dieci richieste
 // partono nello stesso istante con il token scaduto, tutte aspettano
 // LO STESSO tentativo di rinnovo, non uno ciascuna.
@@ -198,12 +217,20 @@ async function fetchConAvvisoAttesa(url, opzioni) {
  * Presuppone che chi chiama abbia già verificato che serva.
  */
 async function eseguiRinnovo(refresh) {
-  const res = await fetchConAvvisoAttesa(`${BASE_URL}/auth/refresh`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ refreshToken: refresh }),
-  });
-  if (!res.ok) throw new Error("refresh fallito");
+  let res;
+  try {
+    res = await fetchConAvvisoAttesa(`${BASE_URL}/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refreshToken: refresh }),
+    });
+  } catch {
+    throw erroreTemporaneo(); // senza rete: la sessione non è finita
+  }
+  // Server che si sta avviando, sovraccarico o irraggiungibile (5xx, 408,
+  // 429): non è un rifiuto della sessione, si riproverà più tardi.
+  if (res.status >= 500 || res.status === 408 || res.status === 429) throw erroreTemporaneo();
+  if (!res.ok) throw new Error("refresh rifiutato");
   const dati = await res.json();
   salvaSessione(dati);
   return dati.accessToken;
@@ -262,7 +289,10 @@ async function tokenValido() {
       // comunque, accettando il rischio del conflitto tra schede.
       return await eseguiRinnovo(refresh);
 
-    } catch {
+    } catch (e) {
+      // Offline o server non disponibile: la sessione resta (con i dati
+      // locali dell'account) e il rinnovo si riprova quando torna la rete.
+      if (e?.temporaneo) throw e;
       // Prima di dichiarare finita la sessione, si controlla se nel
       // frattempo un'altra scheda l'ha rinnovata con successo: senza
       // questa verifica si cancellerebbe una sessione valida.
@@ -330,6 +360,31 @@ export function minutiRimanenti() {
   return Math.max(0, Math.round((scadenza - Date.now()) / 60000));
 }
 
+/**
+ * Testo dell'errore nella lingua dell'utente.
+ *
+ * Il backend manda { codice, messaggio, parametri? }: il codice è stabile
+ * (es. CREDENZIALI_ERRATE) e si traduce con le chiavi errsrv_*; il
+ * messaggio, in italiano, resta come riserva per i codici non tradotti.
+ */
+export function messaggioErrore(dati, status) {
+  const codice = dati?.codice;
+  const dettaglioCampo = dati?.campi ? Object.values(dati.campi)[0] : null;
+  if (codice) {
+    let lingua = "it";
+    try { lingua = document.documentElement.lang || "it"; } catch {}
+    // Dati non validi: in italiano il dettaglio del campo è più utile
+    if (codice === "DATI_NON_VALIDI" && lingua === "it" && dettaglioCampo) return dettaglioCampo;
+    const chiave = `errsrv_${codice}`;
+    let testo = traduci(chiave);
+    if (testo !== chiave) {
+      for (const [nome, valore] of Object.entries(dati.parametri || {})) testo = testo.split(`{${nome}}`).join(String(valore));
+      return testo;
+    }
+  }
+  return dati?.messaggio || dettaglioCampo || `${traduci("err_generico")} (${status})`;
+}
+
 // ─────────────────────────────────────────────────────────────
 // Chiamata HTTP generica con gestione errori
 // ─────────────────────────────────────────────────────────────
@@ -341,6 +396,9 @@ async function richiesta(endpoint, { method = "GET", body, auth = false, inSotto
     // Prova a rinnovare in automatico se il token è scaduto, invece di
     // far fallire subito la richiesta: l'utente non se ne accorge nemmeno,
     // a patto che il refresh token (valido 7 giorni) sia ancora buono.
+    // Se il rinnovo non è possibile adesso (offline), la richiesta fallisce
+    // come "server irraggiungibile" invece di partire senza token: un 401
+    // in risposta chiuderebbe la sessione.
     const token = await tokenValido();
     if (token) headers["Authorization"] = `Bearer ${token}`;
   }
@@ -380,10 +438,7 @@ async function richiesta(endpoint, { method = "GET", body, auth = false, inSotto
       throw new Error(traduci("err_sessione_scaduta"));
     }
 
-    // Il backend restituisce { messaggio: "..." } grazie al GlobalExceptionHandler
-    const messaggio = dati?.messaggio || dati?.campi
-      ? (dati.messaggio || Object.values(dati.campi || {})[0])
-      : `${traduci("err_generico")} (${res.status})`;
+    const messaggio = messaggioErrore(dati, res.status);
     // Stato e corpo restano disponibili a chi deve distinguere i casi
     // (es. 409 della sincronizzazione, che porta la copia del server).
     const errore = new Error(messaggio);

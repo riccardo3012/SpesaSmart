@@ -65,3 +65,24 @@ test("oggetti: un giorno tolto non ricompare, uno cambiato altrove resta", () =>
 test("oggetti: stessa ricetta cambiata su entrambi, vince questo dispositivo", () => {
   assert.deepEqual(unisci({ a: cena("R1") }, { a: cena("R2") }, { a: cena("R3") }), { a: cena("R2") });
 });
+
+test("liste: stesso alimento modificato su due dispositivi in campi diversi, restano entrambe le modifiche", () => {
+  const base = [{ id: 1, nome: "Latte", quantita: "1", scadenza: "2026-12-20" }];
+  const locale = [{ id: 1, nome: "Latte", quantita: "2", scadenza: "2026-12-20" }];
+  const server = [{ id: 1, nome: "Latte", quantita: "1", scadenza: "2026-12-18" }];
+  assert.deepEqual(unisci(base, locale, server), [{ id: 1, nome: "Latte", quantita: "2", scadenza: "2026-12-18" }]);
+});
+
+test("liste: stesso campo modificato su entrambi, vince questo dispositivo", () => {
+  const base = [{ id: 1, quantita: "1" }];
+  assert.deepEqual(unisci(base, [{ id: 1, quantita: "2" }], [{ id: 1, quantita: "3" }]), [{ id: 1, quantita: "2" }]);
+});
+
+test("piano: \"fatto\" su un dispositivo, ricetta sostituita sull'altro: il fatto resta legato alla ricetta cucinata", () => {
+  const base = { "2026-12-14": { cena: { ricettaId: "R1", fissato: false, fatto: false } } };
+  const locale = { "2026-12-14": { cena: { ricettaId: "R1", fissato: false, fatto: "R1" } } };
+  const server = { "2026-12-14": { cena: { ricettaId: "R2", fissato: false, fatto: false } } };
+  const cena = unisci(base, locale, server)["2026-12-14"].cena;
+  assert.equal(cena.ricettaId, "R2");
+  assert.notEqual(cena.fatto, cena.ricettaId); // R2 non risulta cucinata
+});

@@ -57,9 +57,7 @@ public class RecuperoPasswordController {
         // impedirgli di richiedere un recupero vero.
         if (rateLimit.recuperoBloccato(email, ip)) {
             long minuti = rateLimit.minutiAlProssimoRecupero(email, ip);
-            throw new ApiException(
-                "Troppe richieste. Riprova tra " + minuti + " minuti.",
-                HttpStatus.TOO_MANY_REQUESTS);
+            throw new ApiException("Troppe richieste. Riprova tra " + minuti + " minuti.", HttpStatus.TOO_MANY_REQUESTS, "TROPPE_RICHIESTE").con("minuti", minuti);
         }
         rateLimit.recuperoRichiesto(email, ip);
 

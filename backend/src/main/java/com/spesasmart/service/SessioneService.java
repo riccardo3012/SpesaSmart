@@ -85,11 +85,11 @@ public class SessioneService {
     /** Disconnette un dispositivo specifico. */
     public MessageResponse revoca(Utente utente, String sessioneId) {
         Sessione s = sessioneRepo.findBySessioneId(sessioneId)
-                .orElseThrow(() -> new ApiException("Sessione non trovata", HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new ApiException("Sessione non trovata", HttpStatus.NOT_FOUND, "NON_TROVATO"));
 
         // Si può chiudere solo una propria sessione
         if (!s.getUtente().getId().equals(utente.getId())) {
-            throw new ApiException("Sessione non trovata", HttpStatus.NOT_FOUND);
+            throw new ApiException("Sessione non trovata", HttpStatus.NOT_FOUND, "NON_TROVATO");
         }
 
         // Si revocano ENTRAMBI: la sessione blocca l'access token, il

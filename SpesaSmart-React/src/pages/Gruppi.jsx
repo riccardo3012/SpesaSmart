@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { dataLocale } from "../utils/date";
 import { useLingua } from "../utils/i18n.jsx";
 import { useBloccoScroll } from "../utils/useBloccoScroll";
 import {
@@ -442,7 +443,7 @@ function DettaglioGruppo({ gruppoId, utente, onBack }) {
                   <div className="gruppo-frigo-info">
                     <span className="gruppo-frigo-nome">{v.nome}</span>
                     <span className="gruppo-frigo-meta">
-                      {v.scadenza && <span><span aria-hidden="true">📅</span> {new Date(v.scadenza).toLocaleDateString("it-IT")} · </span>}
+                      {v.scadenza && <span><span aria-hidden="true">📅</span> {(dataLocale(v.scadenza) ?? new Date(v.scadenza)).toLocaleDateString("it-IT")} · </span>}
                       {v.aggiuntoDaId === utente.id ? t("te") : v.aggiuntoDaNome}
                     </span>
                   </div>

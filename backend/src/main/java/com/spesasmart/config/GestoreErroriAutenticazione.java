@@ -47,6 +47,7 @@ public class GestoreErroriAutenticazione implements AuthenticationEntryPoint {
         corpo.put("timestamp", LocalDateTime.now().toString());
         corpo.put("status", 401);
         corpo.put("messaggio", "Sessione non valida o scaduta. Accedi di nuovo.");
+        corpo.put("codice", "SESSIONE_SCADUTA");
         corpo.put("path", richiesta.getRequestURI());
 
         mapper.writeValue(risposta.getWriter(), corpo);

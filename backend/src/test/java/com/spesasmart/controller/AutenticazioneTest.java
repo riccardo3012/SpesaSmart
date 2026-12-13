@@ -117,7 +117,10 @@ class AutenticazioneTest {
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(corpoLogin("mario@test.it", "PasswordSbagliata1")))
-               .andExpect(status().isUnauthorized());
+               .andExpect(status().isUnauthorized())
+               // Codice stabile: il frontend lo traduce nella lingua dell'utente
+               .andExpect(jsonPath("$.codice").value("CREDENZIALI_ERRATE"))
+               .andExpect(jsonPath("$.messaggio").value("Email o password errati"));
     }
 
     @Test
@@ -131,7 +134,9 @@ class AutenticazioneTest {
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(corpoLogin("bloccato@test.it", "Password1")))
-               .andExpect(status().isForbidden());
+               .andExpect(status().isForbidden())
+               // Spring Security lo segnala come disattivato o bloccato, a seconda del caso
+               .andExpect(jsonPath("$.codice").value(org.hamcrest.Matchers.oneOf("ACCOUNT_DISATTIVATO", "ACCOUNT_BLOCCATO")));
     }
 
     // ── Registrazione ──────────────────────────────────────────
@@ -172,7 +177,8 @@ class AutenticazioneTest {
         mockMvc.perform(post("/api/auth/registra")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(req)))
-               .andExpect(status().isConflict());
+               .andExpect(status().isConflict())
+               .andExpect(jsonPath("$.codice").value("EMAIL_GIA_USATA"));
     }
 
     @Test
@@ -188,9 +194,30 @@ class AutenticazioneTest {
         mockMvc.perform(post("/api/auth/registra")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(req)))
-               .andExpect(status().isBadRequest());
+               .andExpect(status().isBadRequest())
+               // Respinta già dalla validazione dei campi: codice generico + dettaglio sul campo
+               .andExpect(jsonPath("$.codice").value("DATI_NON_VALIDI"))
+               .andExpect(jsonPath("$.campi.password").exists());
 
         assertFalse(utenteRepo.findByEmail("luca@test.it").isPresent(),
             "Non doveva essere creato alcun utente");
+    }
+
+    @Test
+    @DisplayName("Troppi tentativi: codice stabile con i minuti di attesa come parametro")
+    void troppiTentativiConCodiceEMinuti() throws Exception {
+        creaUtente("ripetuto@test.it", true);
+        for (int i = 0; i < 20; i++) {
+            var r = mockMvc.perform(post("/api/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(corpoLogin("ripetuto@test.it", "Sbagliata1"))).andReturn();
+            if (r.getResponse().getStatus() == 429) {
+                String corpo = r.getResponse().getContentAsString();
+                assertTrue(corpo.contains("\"codice\":\"TROPPI_TENTATIVI\""), corpo);
+                assertTrue(corpo.matches("(?s).*\"parametri\":\\{\"minuti\":\\d+\\}.*"), corpo);
+                return;
+            }
+        }
+        fail("Dopo 20 tentativi errati doveva arrivare un 429");
     }
 }

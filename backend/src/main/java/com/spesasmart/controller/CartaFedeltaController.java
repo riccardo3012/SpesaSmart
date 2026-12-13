@@ -55,10 +55,8 @@ public class CartaFedeltaController {
         // immagini. Quaranta carte sono molte più di quante ne abbia
         // chiunque nel portafoglio.
         if (cartaRepo.countByUtente(utente) >= MAX_CARTE_PER_UTENTE) {
-            throw new ApiException(
-                "Hai raggiunto il numero massimo di carte (" + MAX_CARTE_PER_UTENTE
-                + "). Elimina quelle che non usi per aggiungerne altre.",
-                HttpStatus.CONFLICT);
+            throw new ApiException("Hai raggiunto il numero massimo di carte (" + MAX_CARTE_PER_UTENTE
+                + "). Elimina quelle che non usi per aggiungerne altre.", HttpStatus.CONFLICT, "TROPPE_CARTE").con("massimo", MAX_CARTE_PER_UTENTE);
         }
 
         CartaFedelta c = new CartaFedelta();
@@ -77,7 +75,7 @@ public class CartaFedeltaController {
             @AuthenticationPrincipal Utente utente) {
         // Verifica che la carta appartenga all'utente
         if (cartaRepo.countByIdAndUtente(id, utente) == 0) {
-            throw new ApiException("Carta non trovata", HttpStatus.NOT_FOUND);
+            throw new ApiException("Carta non trovata", HttpStatus.NOT_FOUND, "NON_TROVATO");
         }
         cartaRepo.deleteById(id);
         return ResponseEntity.ok(new MessageResponse("Carta eliminata", true));

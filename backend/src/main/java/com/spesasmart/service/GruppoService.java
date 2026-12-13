@@ -174,7 +174,7 @@ public class GruppoService {
 
     private VoceFrigoGruppo trovaVoceFrigo(Gruppo g, Long voceId) {
         VoceFrigoGruppo v = frigoRepo.findById(voceId)
-                .orElseThrow(() -> new ApiException("Alimento non trovato", HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new ApiException("Alimento non trovato", HttpStatus.NOT_FOUND, "NON_TROVATO"));
         if (!v.getGruppo().getId().equals(g.getId())) {
             throw new ApiException("Alimento non appartiene a questo gruppo", HttpStatus.FORBIDDEN);
         }
@@ -196,7 +196,7 @@ public class GruppoService {
             String codice = sb.toString();
             if (!gruppoRepo.existsByCodiceInvito(codice)) return codice;
         }
-        throw new ApiException("Impossibile generare il codice, riprova", HttpStatus.INTERNAL_SERVER_ERROR);
+        throw new ApiException("Impossibile generare il codice, riprova", HttpStatus.INTERNAL_SERVER_ERROR, "RIPROVA");
     }
 
     // ══════════════════════════════════════════════════════════
@@ -222,13 +222,13 @@ public class GruppoService {
     public GruppoDto entraConCodice(String codice, Utente utente) {
         String pulito = codice.trim().toUpperCase();
         Gruppo g = gruppoRepo.findByCodiceInvito(pulito)
-                .orElseThrow(() -> new ApiException("Codice non valido. Controlla e riprova.", HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new ApiException("Codice non valido. Controlla e riprova.", HttpStatus.NOT_FOUND, "CODICE_GRUPPO_NON_VALIDO"));
 
         if (membroRepo.existsByGruppoAndUtente(g, utente)) {
-            throw new ApiException("Fai già parte di questo gruppo", HttpStatus.CONFLICT);
+            throw new ApiException("Fai già parte di questo gruppo", HttpStatus.CONFLICT, "GIA_NEL_GRUPPO");
         }
         if (membroRepo.countByGruppo(g) >= MAX_MEMBRI) {
-            throw new ApiException("Il gruppo ha raggiunto il numero massimo di membri", HttpStatus.CONFLICT);
+            throw new ApiException("Il gruppo ha raggiunto il numero massimo di membri", HttpStatus.CONFLICT, "GRUPPO_PIENO");
         }
 
         MembroGruppo m = new MembroGruppo();
@@ -266,7 +266,7 @@ public class GruppoService {
     public void esciDalGruppo(Long gruppoId, Utente utente) {
         Gruppo g = trovaGruppoVerificandoMembro(gruppoId, utente);
         MembroGruppo m = membroRepo.findByGruppoAndUtente(g, utente)
-                .orElseThrow(() -> new ApiException("Non fai parte di questo gruppo", HttpStatus.FORBIDDEN));
+                .orElseThrow(() -> new ApiException("Non fai parte di questo gruppo", HttpStatus.FORBIDDEN, "NON_NEL_GRUPPO"));
         membroRepo.delete(m);
         rimuoviUtenteDalGruppo(g, utente.getId());
     }
@@ -334,7 +334,7 @@ public class GruppoService {
     public VoceGruppoDto togglePreso(Long gruppoId, Long voceId, Utente utente) {
         trovaGruppoVerificandoMembro(gruppoId, utente);
         VoceGruppo v = voceRepo.findById(voceId)
-                .orElseThrow(() -> new ApiException("Prodotto non trovato", HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new ApiException("Prodotto non trovato", HttpStatus.NOT_FOUND, "NON_TROVATO"));
         if (!v.getGruppo().getId().equals(gruppoId)) {
             throw new ApiException("Prodotto non appartiene a questo gruppo", HttpStatus.FORBIDDEN);
         }
@@ -347,7 +347,7 @@ public class GruppoService {
     public void eliminaVoce(Long gruppoId, Long voceId, Utente utente) {
         trovaGruppoVerificandoMembro(gruppoId, utente);
         VoceGruppo v = voceRepo.findById(voceId)
-                .orElseThrow(() -> new ApiException("Prodotto non trovato", HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new ApiException("Prodotto non trovato", HttpStatus.NOT_FOUND, "NON_TROVATO"));
         if (!v.getGruppo().getId().equals(gruppoId)) {
             throw new ApiException("Prodotto non appartiene a questo gruppo", HttpStatus.FORBIDDEN);
         }
@@ -361,9 +361,9 @@ public class GruppoService {
     /** Trova il gruppo e verifica che l'utente ne faccia parte. */
     private Gruppo trovaGruppoVerificandoMembro(Long gruppoId, Utente utente) {
         Gruppo g = gruppoRepo.findById(gruppoId)
-                .orElseThrow(() -> new ApiException("Gruppo non trovato", HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new ApiException("Gruppo non trovato", HttpStatus.NOT_FOUND, "NON_TROVATO"));
         if (!membroRepo.existsByGruppoAndUtente(g, utente)) {
-            throw new ApiException("Non fai parte di questo gruppo", HttpStatus.FORBIDDEN);
+            throw new ApiException("Non fai parte di questo gruppo", HttpStatus.FORBIDDEN, "NON_NEL_GRUPPO");
         }
         return g;
     }

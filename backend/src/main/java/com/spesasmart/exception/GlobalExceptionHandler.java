@@ -23,8 +23,11 @@ import java.util.Map;
  *   "timestamp": "...",
  *   "status":    404,
  *   "errore":    "Not Found",
- *   "messaggio": "Utente non trovato"
+ *   "messaggio": "Utente non trovato",
+ *   "codice":    "NON_TROVATO",          (stabile, tradotto dal frontend)
+ *   "parametri": { "minuti": 12 }        (solo se il testo contiene numeri)
  * }
+ * Il messaggio resta in italiano come riserva per chi non conosce il codice.
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -34,13 +37,15 @@ public class GlobalExceptionHandler {
     // ── Eccezione applicativa ─────────────────────────────────────────────────
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<Map<String,Object>> handleApiException(ApiException ex) {
-        return buildResponse(ex.getStatus(), ex.getMessage());
+        Map<String,Object> body = baseBody(ex.getStatus(), ex.getMessage(), ex.getCodice());
+        if (!ex.getParametri().isEmpty()) body.put("parametri", ex.getParametri());
+        return ResponseEntity.status(ex.getStatus()).body(body);
     }
 
     // ── Validazione (@Valid fallisce) ─────────────────────────────────────────
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String,Object>> handleValidation(MethodArgumentNotValidException ex) {
-        Map<String,Object> body = baseBody(HttpStatus.BAD_REQUEST, "Dati non validi");
+        Map<String,Object> body = baseBody(HttpStatus.BAD_REQUEST, "Dati non validi", "DATI_NON_VALIDI");
         Map<String,String> campi = new HashMap<>();
         ex.getBindingResult().getAllErrors().forEach(err -> {
             String field = err instanceof FieldError ? ((FieldError)err).getField() : err.getObjectName();
@@ -53,13 +58,13 @@ public class GlobalExceptionHandler {
     // ── Accesso negato (ruolo insufficiente) ──────────────────────────────────
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Map<String,Object>> handleAccessDenied(AccessDeniedException ex) {
-        return buildResponse(HttpStatus.FORBIDDEN, "Non hai i permessi per questa operazione");
+        return buildResponse(HttpStatus.FORBIDDEN, "Non hai i permessi per questa operazione", "ACCESSO_NEGATO");
     }
 
     // ── Credenziali errate ────────────────────────────────────────────────────
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<Map<String,Object>> handleBadCredentials(BadCredentialsException ex) {
-        return buildResponse(HttpStatus.UNAUTHORIZED, "Credenziali non valide");
+        return buildResponse(HttpStatus.UNAUTHORIZED, "Credenziali non valide", "CREDENZIALI_ERRATE");
     }
 
     /**
@@ -77,6 +82,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String,Object>> handleIntegrita(DataIntegrityViolationException ex) {
         String dettagli = ex.getMostSpecificCause().getMessage();
         String messaggio = "I dati inseriti sono in conflitto con quelli già presenti.";
+        String codice = "CONFLITTO_DATI";
 
         // Riconosce i casi più comuni per dare un messaggio utile.
         // Il nome del vincolo arriva dal database (vedi la migrazione V1).
@@ -84,10 +90,13 @@ public class GlobalExceptionHandler {
             String d = dettagli.toLowerCase();
             if (d.contains("email")) {
                 messaggio = "Esiste già un account con questa email.";
+                codice = "EMAIL_GIA_USATA";
             } else if (d.contains("codice") && d.contains("gruppo")) {
                 messaggio = "Codice gruppo già in uso. Riprova.";
+                codice = "RIPROVA";
             } else if (d.contains("token")) {
                 messaggio = "Questo collegamento non è più valido.";
+                codice = "LINK_NON_VALIDO";
             }
         }
 
@@ -96,7 +105,7 @@ public class GlobalExceptionHandler {
         // "Key (email)=(mario@example.com) already exists", e un indirizzo
         // email in chiaro nei log è un dato personale esposto.
         log.warn("Violazione di vincolo del database ({})", vincoloCoinvolto(dettagli));
-        return buildResponse(HttpStatus.CONFLICT, messaggio);
+        return buildResponse(HttpStatus.CONFLICT, messaggio, codice);
     }
 
     /**
@@ -128,20 +137,21 @@ public class GlobalExceptionHandler {
         log.error("Errore interno non gestito", ex);
 
         return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR,
-                "Errore interno del server. Riprova più tardi.");
+                "Errore interno del server. Riprova più tardi.", "ERRORE_INTERNO");
     }
 
     // ── Helper ────────────────────────────────────────────────────────────────
-    private ResponseEntity<Map<String,Object>> buildResponse(HttpStatus status, String msg) {
-        return ResponseEntity.status(status).body(baseBody(status, msg));
+    private ResponseEntity<Map<String,Object>> buildResponse(HttpStatus status, String msg, String codice) {
+        return ResponseEntity.status(status).body(baseBody(status, msg, codice));
     }
 
-    private Map<String,Object> baseBody(HttpStatus status, String msg) {
+    private Map<String,Object> baseBody(HttpStatus status, String msg, String codice) {
         Map<String,Object> body = new HashMap<>();
         body.put("timestamp", LocalDateTime.now().toString());
         body.put("status",    status.value());
         body.put("errore",    status.getReasonPhrase());
         body.put("messaggio", msg);
+        if (codice != null) body.put("codice", codice);
         return body;
     }
 }

@@ -1,0 +1,116 @@
+# Controlli automatici a ogni push e pull request.
+#  - test:    test del backend (PostgreSQL incorporato), test del frontend
+#             in tre fusi orari, build del frontend;
+#  - browser: backend + PostgreSQL veri, build del frontend e i test da
+#             browser di SpesaSmart-React/e2e (Playwright, telefono Android).
+name: Controlli
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: controlli-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Test del backend
+        working-directory: backend
+        run: ./mvnw -B -q test
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: SpesaSmart-React/package-lock.json
+      - name: Dipendenze del frontend
+        working-directory: SpesaSmart-React
+        run: npm ci
+      - name: Test del frontend (anche in fusi orari diversi)
+        working-directory: SpesaSmart-React
+        run: |
+          npm test
+          TZ=America/Los_Angeles npm test
+          TZ=Pacific/Auckland npm test
+      - name: Build del frontend
+        working-directory: SpesaSmart-React
+        run: npm run build
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: spesasmart
+          POSTGRES_USER: spesasmart
+          POSTGRES_PASSWORD: prova
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U spesasmart"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Compila e avvia il backend
+        working-directory: backend
+        env:
+          SPRING_PROFILES_ACTIVE: dev
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/spesasmart
+          SPRING_DATASOURCE_USERNAME: spesasmart
+          SPRING_DATASOURCE_PASSWORD: prova
+        run: |
+          ./mvnw -B -q package -DskipTests
+          nohup java -jar target/spesa-smart-backend-1.0.0.jar > backend.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8080/actuator/health > /dev/null && exit 0
+            sleep 2
+          done
+          cat backend.log; exit 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: SpesaSmart-React/package-lock.json
+      - name: Dipendenze e browser
+        working-directory: SpesaSmart-React
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Build che punta al backend locale
+        working-directory: SpesaSmart-React
+        env:
+          VITE_API_URL: http://localhost:8080
+        run: npm run build
+      - name: Test da browser
+        working-directory: SpesaSmart-React
+        run: npm run e2e
+
+      - name: Rapporto e log in caso di errore
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapporto-test-browser
+          path: |
+            SpesaSmart-React/playwright-report
+            SpesaSmart-React/test-results
+            backend/backend.log
+          retention-days: 7

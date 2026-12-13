@@ -101,9 +101,7 @@ public class AuthController {
         // Protezione contro la creazione massiva di account
         String ip = indirizzoClient.di(richiesta);
         if (rateLimit.registrazioneBloccata(ip)) {
-            throw new ApiException(
-                "Troppe registrazioni da questo dispositivo. Riprova più tardi.",
-                HttpStatus.TOO_MANY_REQUESTS);
+            throw new ApiException("Troppe registrazioni da questo dispositivo. Riprova più tardi.", HttpStatus.TOO_MANY_REQUESTS, "TROPPE_REGISTRAZIONI");
         }
 
         // Si passa la descrizione del dispositivo come fa il login:
@@ -130,9 +128,7 @@ public class AuthController {
         // sbagliando la password apposta.
         if (rateLimit.loginBloccato(email, ip)) {
             long minuti = rateLimit.minutiAllaRiapertura(email, ip);
-            throw new ApiException(
-                "Troppi tentativi falliti. Riprova tra " + minuti + " minuti.",
-                HttpStatus.TOO_MANY_REQUESTS);
+            throw new ApiException("Troppi tentativi falliti. Riprova tra " + minuti + " minuti.", HttpStatus.TOO_MANY_REQUESTS, "TROPPI_TENTATIVI").con("minuti", minuti);
         }
 
         try {

@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useLingua } from "../utils/i18n.jsx";
-import { usePersistedState } from "../utils/usePersistedState";
 import { useBloccoScroll } from "../utils/useBloccoScroll";
 
 const GIORNI = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"];
@@ -23,10 +22,10 @@ function formatData(d) {
   return new Date(d).toLocaleDateString("it-IT", { day: "numeric", month: "short" });
 }
 
-export default function PianoSpesa({ storia = [], onBack }) {
+export default function PianoSpesa({ storia = [], previsioni, setPrevisioni, onBack }) {
   const { t } = useLingua();
   // previsioni: mappa { "chiaveSettimana": { lun: 30, mer: 20, ... } }
-  const [previsioni, setPrevisioni] = usePersistedState("ss_piano_previsioni", {}, { sincronizza: "piano_previsioni" });
+  // Le previsioni (ss_piano_previsioni) stanno in App.jsx, per sincronizzarle da qualunque schermata.
   const [settimanaSel, setSettimanaSel] = useState(() => chiaveSettimana(new Date()));
   const [giornoAperto, setGiornoAperto] = useState(null);
   const [valoreTemp, setValoreTemp] = useState("");

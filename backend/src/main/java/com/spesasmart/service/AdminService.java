@@ -210,6 +210,6 @@ public class AdminService {
     // ── Helper ────────────────────────────────────────────────────────────────
     private Utente trovaUtente(Long id) {
         return utenteRepo.findById(id)
-                .orElseThrow(() -> new ApiException("Utente non trovato", HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new ApiException("Utente non trovato", HttpStatus.NOT_FOUND, "NON_TROVATO"));
     }
 }

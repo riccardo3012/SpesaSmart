@@ -1,3 +1,5 @@
+import { giorniAllaScadenza } from "./date.js";
+
 /**
  * Calcola le iniziali da un nome completo
  */
@@ -28,9 +30,9 @@ export function validaPassword(v) {
  */
 export function statoScadenza(dataStr) {
   if (!dataStr) return null;
-  const oggi = new Date(); oggi.setHours(0, 0, 0, 0);
-  const scad  = new Date(dataStr); scad.setHours(0, 0, 0, 0);
-  const giorni = Math.round((scad - oggi) / 86400000);
+  // Data locale, come in "Cosa cucino?" (utils/date.js)
+  const giorni = giorniAllaScadenza(dataStr);
+  if (giorni === null) return null;
 
   // Si restituiscono dati, non testo già scritto: il testo dipende dalla
   // lingua scelta e va composto da chi lo mostra, usando le traduzioni.

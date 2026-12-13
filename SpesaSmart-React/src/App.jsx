@@ -3,6 +3,7 @@ import { CATEGORIE } from "./data/categorie";
 import { iniziali, statoScadenza } from "./utils/helpers";
 import { useLingua, LINGUE } from "./utils/i18n.jsx";
 import { getUtenteSalvato, adattaUtente } from "./utils/api";
+import { giorniAllaScadenza } from "./utils/date";
 import { usePersistedState } from "./utils/usePersistedState";
 import { useBloccoScroll } from "./utils/useBloccoScroll";
 import { useTrappolaFocus } from "./utils/useTrappolaFocus";
@@ -139,6 +140,16 @@ export default function App() {
   const [frigoProd, setFrigoProd] = usePersistedState("ss_frigo", [], { sincronizza: "frigo" });
   // Registro di ciò che esce dal frigo (cucinato, consumato, buttato): vedi utils/ricette/consumi.js
   const [consumi, setConsumi] = usePersistedState("ss_consumi", [], { sincronizza: "consumi" });
+  // Piano pasti e previsioni di spesa stanno qui e non nelle loro pagine:
+  // così si sincronizzano sempre, anche subito dopo il login dalla Home.
+  const [pianoPasti, setPianoPasti] = usePersistedState("ss_piano_pasti", {}, { sincronizza: "piano_pasti" });
+  const [previsioni, setPrevisioni] = usePersistedState("ss_piano_previsioni", {}, { sincronizza: "piano_previsioni" });
+  // A ogni cambio di pagina si riallineano i dati con il server (una sola
+  // lettura per tutti, vedi sincronizzazione.js): aprendo "Cosa cucino?"
+  // si vede il piano appena modificato su un altro dispositivo.
+  useEffect(() => {
+    try { window.dispatchEvent(new CustomEvent("spesasmart:allinea")); } catch {}
+  }, [page]);
   const registraConsumo = voce => setConsumi(prev => registra(prev, voce));
   const [utente, setUtente] = useState(() => {
     // All'avvio ripristina l'utente se la sessione salvata è ancora valida.
@@ -250,9 +261,8 @@ export default function App() {
   }, ...prev]);
 
   const scadutiUrgenti = frigoProd.filter(p => {
-    if (!p.scadenza) return false;
-    const d = new Date(p.scadenza); const o = new Date(); o.setHours(0, 0, 0, 0);
-    return Math.round((d - o) / 86400000) <= 2;
+    const g = giorniAllaScadenza(p.scadenza);
+    return g !== null && g <= 2;
   }).length;
 
   const ini = utente ? iniziali(utente.nome) : null;
@@ -522,7 +532,7 @@ export default function App() {
         {page === "cat" && cat && <CategoriaDettaglio categoria={cat} onBack={() => naviga("home")} onAggiungi={aggiungiLista} onRimuovi={rimuoviLista} onProdottoClick={navigaProd} listaSpesa={lista} preferiti={preferiti} togglePreferito={togglePreferito} />}
         {page === "prod" && prodotto && cat && <DettaglioProdotto prodotto={prodotto} categoria={cat} onBack={() => setPage("cat")} onAggiungi={aggiungiLista} onRimuovi={rimuoviLista} listaSpesa={lista} utente={utente} onLikeCommento={gestisciLike} preferiti={preferiti} togglePreferito={togglePreferito} />}
         {page === "sp" && <SpesaPersonale onBack={() => naviga("home")} frigoProdotti={frigoProd} setFrigoProdotti={setFrigoProd} onAggiungiALista={aggiungiDaFrigo} listaSpesa={lista} onVaiCucina={() => vaiCucina()} onRegistra={registraConsumo} />}
-        {page === "cucina" && <CosaCucino conUrgenti={cucinaUrgenti} onBack={() => naviga("home")} onVaiFrigo={() => naviga("sp")} frigo={frigoProd} setFrigo={setFrigoProd} lista={lista} onAggiungiLista={aggiungiLista} onAggiungiLibero={aggiungiDaFrigo} onRegistra={registraConsumo} />}
+        {page === "cucina" && <CosaCucino conUrgenti={cucinaUrgenti} piano={pianoPasti} setPiano={setPianoPasti} onBack={() => naviga("home")} onVaiFrigo={() => naviga("sp")} frigo={frigoProd} setFrigo={setFrigoProd} lista={lista} onAggiungiLista={aggiungiLista} onAggiungiLibero={aggiungiDaFrigo} onRegistra={registraConsumo} />}
         {page === "lista" && <ListaSpesa lista={lista} setLista={setLista} onIniziaSpesa={iniziaSpesa} onBack={() => naviga("home")} onVaiStoria={() => naviga("storia")} utente={utente} />}
         {page === "spesa-corso" && <SpesaInCorso lista={lista} presi={presiSpesa ?? []} setPresi={agg => setPresiSpesa(prev => typeof agg === "function" ? agg(prev ?? []) : agg)} onFine={(presi, costo) => { storicizzaLista(lista, presi, costo); setLista([]); setPresiSpesa(null); naviga("storia"); }} onAnnulla={() => { setPresiSpesa(null); naviga("lista"); }} />}
         {page === "storia" && <StoriaSpesa storia={storia} setStoria={setStoria} onBack={() => naviga("home")} onVaiLista={() => naviga("lista")} onVaiScadenze={() => naviga("notifiche")} />}
@@ -534,7 +544,7 @@ export default function App() {
           // Il Piano Spesa è riservato agli abbonati: si verifica
           // l'abbonamento reale, non il solo ruolo
           utente?.proAttivo
-            ? <PianoSpesa storia={storia} onBack={() => naviga("home")} />
+            ? <PianoSpesa storia={storia} previsioni={previsioni} setPrevisioni={setPrevisioni} onBack={() => naviga("home")} />
             : <RichiedePro onBack={() => naviga("home")} onVaiProfilo={() => naviga("auth")} />
         )}
         {page === "gruppi" && <Gruppi key={gruppoDaAprire ?? "elenco"} utente={utente} gruppoIniziale={gruppoDaAprire} onBack={() => naviga("home")} />}

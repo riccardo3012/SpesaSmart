@@ -118,25 +118,20 @@ public class RecuperoPasswordService {
 
     public void impostaNuovaPassword(NuovaPasswordRequest req) {
         if (!req.getNuovaPassword().equals(req.getConfermaPassword())) {
-            throw new ApiException("Le password non coincidono", HttpStatus.BAD_REQUEST);
+            throw new ApiException("Le password non coincidono", HttpStatus.BAD_REQUEST, "PASSWORD_NON_COINCIDONO");
         }
         if (!UtenteService.passwordRobusta(req.getNuovaPassword())) {
-            throw new ApiException(
-                "La password deve avere almeno 8 caratteri, una maiuscola, una minuscola e un numero",
-                HttpStatus.BAD_REQUEST);
+            throw new ApiException("La password deve avere almeno 8 caratteri, una maiuscola, una minuscola e un numero", HttpStatus.BAD_REQUEST, "PASSWORD_DEBOLE");
         }
 
         TokenResetPassword t = tokenRepo.findByToken(HashToken.di(req.getToken()))
-                .orElseThrow(() -> new ApiException(
-                    "Link non valido. Richiedi un nuovo recupero password.", HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new ApiException("Link non valido. Richiedi un nuovo recupero password.", HttpStatus.NOT_FOUND, "LINK_NON_VALIDO"));
 
         if (t.isUsato()) {
-            throw new ApiException(
-                "Questo link è già stato usato. Richiedine uno nuovo.", HttpStatus.GONE);
+            throw new ApiException("Questo link è già stato usato. Richiedine uno nuovo.", HttpStatus.GONE, "LINK_GIA_USATO");
         }
         if (t.isScaduto()) {
-            throw new ApiException(
-                "Il link è scaduto. Richiedine uno nuovo.", HttpStatus.GONE);
+            throw new ApiException("Il link è scaduto. Richiedine uno nuovo.", HttpStatus.GONE, "LINK_SCADUTO");
         }
 
         Utente utente = t.getUtente();

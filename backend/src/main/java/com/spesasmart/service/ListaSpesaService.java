@@ -36,7 +36,7 @@ public class ListaSpesaService {
     /** Recupera una lista verificando che appartenga a chi la richiede. */
     private ListaSpesa mia(Long id, Utente utente) {
         return listaRepo.findByIdAndUtente(id, utente)
-                .orElseThrow(() -> new ApiException("Lista non trovata", HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new ApiException("Lista non trovata", HttpStatus.NOT_FOUND, "NON_TROVATO"));
     }
 
     @Transactional(readOnly = true)
@@ -71,7 +71,7 @@ public class ListaSpesaService {
 
         if (req.getProdottoId() != null) {
             Prodotto p = prodottoRepo.findById(req.getProdottoId())
-                    .orElseThrow(() -> new ApiException("Prodotto non trovato", HttpStatus.NOT_FOUND));
+                    .orElseThrow(() -> new ApiException("Prodotto non trovato", HttpStatus.NOT_FOUND, "NON_TROVATO"));
             voce.setProdotto(p);
         } else {
             voce.setNomeLìbero(req.getNomeLibero());
@@ -86,7 +86,7 @@ public class ListaSpesaService {
         lista.getVoci().stream()
                 .filter(v -> v.getId().equals(voceId))
                 .findFirst()
-                .orElseThrow(() -> new ApiException("Voce non trovata", HttpStatus.NOT_FOUND))
+                .orElseThrow(() -> new ApiException("Voce non trovata", HttpStatus.NOT_FOUND, "NON_TROVATO"))
                 .setAcquistato(valore);
         return ListaSpesaDto.fromEntity(listaRepo.save(lista));
     }
@@ -95,7 +95,7 @@ public class ListaSpesaService {
         ListaSpesa lista = mia(id, utente);
         boolean rimossa = lista.getVoci().removeIf(v -> v.getId().equals(voceId));
         if (!rimossa) {
-            throw new ApiException("Voce non trovata", HttpStatus.NOT_FOUND);
+            throw new ApiException("Voce non trovata", HttpStatus.NOT_FOUND, "NON_TROVATO");
         }
         return ListaSpesaDto.fromEntity(listaRepo.save(lista));
     }

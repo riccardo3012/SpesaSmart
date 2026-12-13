@@ -17,7 +17,9 @@ const chiaveVoce = (v) => (v && typeof v === "object" && v.id != null ? `id:${v.
  *  - aggiunta da uno solo          → resta
  *  - tolta da uno, non toccata dall'altro → sparisce
  *  - modificata da uno solo        → vince la modifica
- *  - modificata da entrambi        → vince questo dispositivo
+ *  - modificata da entrambi        → si uniscono i campi (es. quantità
+ *    cambiata su uno e scadenza sull'altro restano entrambe); sullo
+ *    stesso campo vince questo dispositivo
  * Per gli oggetti (es. il piano pasti, chiave = data) si applicano le
  * stesse regole chiave per chiave, scendendo nei valori: così il "fatto"
  * segnato su un dispositivo e il "fissato" sull'altro restano entrambi.
@@ -34,7 +36,12 @@ export function unisci(base, locale, server) {
   const risultato = [];
   const tieni = (k) => {
     const inB = B.has(k), inL = L.has(k), inS = S.has(k);
-    if (inL && inS) return uguali(L.get(k), B.get(k)) ? S.get(k) : L.get(k);
+    if (inL && inS) {
+      const l = L.get(k), s = S.get(k), b = B.get(k);
+      if (uguali(l, b)) return s;
+      if (uguali(s, b) || !inB) return l;
+      return eOggetto(l) && eOggetto(s) && eOggetto(b) ? unisciOggetti(b, l, s) : l;
+    }
     if (inL) return inB && uguali(L.get(k), B.get(k)) ? undefined : L.get(k); // tolta dal server?
     if (inS) return inB && uguali(S.get(k), B.get(k)) ? undefined : S.get(k); // tolta da noi?
     return undefined;

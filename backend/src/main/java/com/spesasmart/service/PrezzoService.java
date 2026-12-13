@@ -109,11 +109,11 @@ public class PrezzoService {
         // Caso A: id esplicito di un supermercato esistente
         if (id != null) {
             return superRepo.findById(id)
-                    .orElseThrow(() -> new ApiException("Supermercato non trovato", HttpStatus.NOT_FOUND));
+                    .orElseThrow(() -> new ApiException("Supermercato non trovato", HttpStatus.NOT_FOUND, "NON_TROVATO"));
         }
         // Caso B: nome digitato dall'utente
         if (nomeDigitato == null || nomeDigitato.isBlank()) {
-            throw new ApiException("Indica un supermercato", HttpStatus.BAD_REQUEST);
+            throw new ApiException("Indica un supermercato", HttpStatus.BAD_REQUEST, "SUPERMERCATO_MANCANTE");
         }
         // Prova a ricondurlo a una catena esistente
         Supermercato esistente = riconosciCatena(nomeDigitato);

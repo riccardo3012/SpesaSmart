@@ -6,6 +6,9 @@ import { MetaRicetta, UsaManca } from "./RicettaParti";
 
 // Piano salvato in ss_piano_pasti:
 //   { "2026-12-14": { pranzo: { ricettaId, fissato, fatto }, cena: { … } } }
+// "fatto" contiene l'id della ricetta cucinata (non true/false): se su un
+// altro dispositivo il pasto viene cambiato con un'altra ricetta, l'unione
+// dei due piani non la fa risultare già cucinata.
 // La cena c'è sempre; il pranzo si mostra e si pianifica solo se attivato.
 export const PASTI = ["pranzo", "cena"];
 const ICONA = { pranzo: "🌞", cena: "🌙" };
@@ -13,9 +16,12 @@ const RICETTA = new Map(RICETTE.map(r => [r.id, r]));
 
 export const chiavePasto = (data, pasto) => `${data}|${pasto}`;
 
+/** Il pasto è stato cucinato (con la ricetta che ha adesso). `true` = dato salvato prima di questa regola. */
+export const eFatto = (v) => !!v && (v.fatto === v.ricettaId || v.fatto === true);
+
 /** I pasti del piano nei giorni indicati, come elenco di assegnazioni. */
 export function assegnazioniDel(piano, giorni, pasti = ["cena"]) {
-  return giorni.flatMap(d => pasti.filter(p => piano[d]?.[p]).map(p => ({ chiave: chiavePasto(d, p), data: d, pasto: p, ...piano[d][p] })));
+  return giorni.flatMap(d => pasti.filter(p => piano[d]?.[p]).map(p => ({ chiave: chiavePasto(d, p), data: d, pasto: p, ...piano[d][p], fatto: eFatto(piano[d][p]) })));
 }
 
 /**
@@ -56,7 +62,7 @@ export default function PianoSettimana({ frigo, piano, setPiano, pasti, conPranz
     // Si ripianificano solo i pasti visibili; quelli nascosti entrano come
     // fissati (vedi pianoAttivo) e non vengono toccati.
     const nascosti = attive.filter(a => !visibile(a)).map(({ chiave, data, pasto }) => ({ chiave, data, pasto }));
-    const daPianificare = giorni.flatMap(d => pasti.filter(p => !piano[d]?.[p]?.fatto).map(p => ({ chiave: chiavePasto(d, p), data: d, pasto: p })));
+    const daPianificare = giorni.flatMap(d => pasti.filter(p => !eFatto(piano[d]?.[p])).map(p => ({ chiave: chiavePasto(d, p), data: d, pasto: p })));
     const fissati = Object.fromEntries(attive.filter(a => a.fissato).map(a => [a.chiave, a.ricettaId]));
     const esclusi = tutte.filter(a => a.fatto).map(a => a.ricettaId);
     const proposto = pianificaPasti(frigo, [...daPianificare, ...nascosti], { fissati, esclusi });
@@ -114,7 +120,8 @@ export default function PianoSettimana({ frigo, piano, setPiano, pasti, conPranz
               <section className="cc-card cc-giorno" aria-labelledby={idTitolo}>
                 <h2 className="cc-giorno-data" id={idTitolo}>{nomeGiorno}</h2>
                 {pasti.map(pasto => {
-                  const v = piano[d]?.[pasto];
+                  const salvato = piano[d]?.[pasto];
+                  const v = salvato && { ...salvato, fatto: eFatto(salvato) };
                   const ricetta = v && RICETTA.get(v.ricettaId);
                   const proposta = valutazioni.get(chiavePasto(d, pasto));
                   const nomePasto = t("cc_" + pasto);

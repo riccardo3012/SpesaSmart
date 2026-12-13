@@ -51,10 +51,10 @@ public class GdprController {
             @AuthenticationPrincipal Utente utente) {
 
         if (richiesta == null || richiesta.getPassword() == null || richiesta.getPassword().isBlank()) {
-            throw new ApiException("Inserisci la password per confermare", HttpStatus.BAD_REQUEST);
+            throw new ApiException("Inserisci la password per confermare", HttpStatus.BAD_REQUEST, "PASSWORD_MANCANTE");
         }
         if (!encoder.matches(richiesta.getPassword(), utente.getPassword())) {
-            throw new ApiException("Password non corretta", HttpStatus.FORBIDDEN);
+            throw new ApiException("Password non corretta", HttpStatus.FORBIDDEN, "PASSWORD_ERRATA");
         }
 
         gdprService.cancellaAccount(utente);

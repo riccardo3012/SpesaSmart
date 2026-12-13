@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { giorniAllaScadenza } from "../utils/date";
 import { TUTTI_I_PRODOTTI, CATEGORIE } from "../data/categorie";
 import { statoScadenza, testoScadenza } from "../utils/helpers";
 import { useLingua } from "../utils/i18n.jsx";
@@ -216,9 +217,8 @@ function Frigo({ onBack, prodotti, setProdotti, onAggiungiALista, listaSpesa = [
             {prodotti.length > 0 ? `${prodotti.length} ${t("scomparti_pieni")}` : t("frigo_trascina_hint")}
             {(() => {
               const scad = prodotti.filter(p => {
-                if (!p.scadenza) return false;
-                const d = new Date(p.scadenza); const o = new Date(); o.setHours(0,0,0,0);
-                return Math.round((d - o) / 86400000) <= 2;
+                const g = giorniAllaScadenza(p.scadenza);
+                return g !== null && g <= 2;
               }).length;
               return scad > 0 ? <span className="frigo-badge-scadenze"><span aria-hidden="true">🔔</span> {scad} {t("in_scadenza")}</span> : null;
             })()}

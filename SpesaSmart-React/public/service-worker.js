@@ -50,36 +50,61 @@ self.addEventListener("activate", (evento) => {
   );
 });
 
-// ── Richieste: prima la rete, poi la cache come riserva ───────
+// ── Richieste ─────────────────────────────────────────────────
+// - File di Vite con l'hash nel nome (/assets/…): non cambiano mai, si
+//   servono dalla cache e si scaricano solo se mancano.
+// - Tutto il resto: prima la rete, poi la cache come riserva.
+// In cache finiscono SOLO le risposte riuscite (200): un errore del server
+// (es. 503 mentre si avvia) non deve sostituire l'ultima copia valida,
+// altrimenti alla riapertura offline si avrebbe di nuovo la pagina bianca.
+const riuscita = (r) => r && r.ok && r.status === 200 && r.type === "basic";
+
+function salva(req, risposta) {
+  if (!riuscita(risposta)) return;
+  const copia = risposta.clone();
+  caches.open(CACHE).then((cache) => cache.put(req, copia)).catch(() => {});
+}
+
+function dallaCache(req) {
+  return caches.match(req).then((salvata) => {
+    if (salvata) return salvata;
+    // Per la navigazione, ricadi sulla pagina principale
+    if (req.mode === "navigate") return caches.match("/index.html");
+    return undefined;
+  });
+}
+
+const nonDisponibile = () => new Response("Contenuto non disponibile offline", {
+  status: 503,
+  headers: { "Content-Type": "text/plain; charset=utf-8" },
+});
+
 self.addEventListener("fetch", (evento) => {
   const req = evento.request;
 
-  // Solo richieste GET
+  // Solo richieste GET dello stesso sito
   if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
 
   // Le chiamate al backend (/api) non vanno mai messe in cache:
   // se il backend è spento devono fallire, così l'app lo capisce.
-  if (req.url.includes("/api/")) return;
+  if (url.pathname.startsWith("/api/")) return;
+
+  if (url.pathname.startsWith("/assets/")) {
+    evento.respondWith(
+      caches.match(req).then((salvata) => salvata || fetch(req).then((r) => { salva(req, r); return r; }))
+    );
+    return;
+  }
 
   evento.respondWith(
     fetch(req)
       .then((risposta) => {
-        // Salva una copia aggiornata nella cache
-        const copia = risposta.clone();
-        caches.open(CACHE).then((cache) => cache.put(req, copia)).catch(() => {});
-        return risposta;
+        if (riuscita(risposta)) { salva(req, risposta); return risposta; }
+        // Risposta di errore: meglio l'ultima copia valida, se c'è
+        return dallaCache(req).then((salvata) => salvata || risposta);
       })
-      .catch(() => {
-        // Offline: prova a servire dalla cache
-        return caches.match(req).then((salvata) => {
-          if (salvata) return salvata;
-          // Per la navigazione, ricadi sulla pagina principale
-          if (req.mode === "navigate") return caches.match("/index.html");
-          return new Response("Contenuto non disponibile offline", {
-            status: 503,
-            headers: { "Content-Type": "text/plain; charset=utf-8" },
-          });
-        });
-      })
+      .catch(() => dallaCache(req).then((salvata) => salvata || nonDisponibile()))
   );
 });

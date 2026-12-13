@@ -10,6 +10,7 @@
 
 import { TUTTI_I_PRODOTTI } from "../../data/categorie.js";
 import { RICETTE } from "../../data/ricette.js";
+import { giorniAllaScadenza, mezzanotte } from "../date.js";
 import { SINONIMI } from "../../data/sinonimi.js";
 import { normalizza, trovaEsatto } from "../suggerimenti.js";
 
@@ -55,25 +56,8 @@ function soddisfa(alimento, ingrediente) {
 
 // ── Date ────────────────────────────────────────────────────────
 
-/** Mezzanotte locale del giorno indicato. */
-function mezzanotte(d) {
-  const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
-  return x;
-}
-
-/**
- * Giorni che mancano alla scadenza rispetto a `oggi` (negativo se è già
- * passata), oppure null se la scadenza è vuota o non valida.
- * "YYYY-MM-DD" si legge come data locale, non come mezzanotte UTC.
- */
-export function giorniAllaScadenza(scadenza, oggi = new Date()) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(scadenza ?? "").trim());
-  if (!m) return null;
-  const data = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  if (Number.isNaN(data.getTime())) return null;
-  return Math.round((data - mezzanotte(oggi)) / 86400000);
-}
+// Calcolo delle date condiviso con il resto dell'app (utils/date.js).
+export { giorniAllaScadenza };
 
 /** Scaduto rispetto a `oggi`: non è mai disponibile. */
 export function scaduto(alimento, oggi = new Date()) {

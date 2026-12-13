@@ -86,7 +86,7 @@ public class SincronizzazioneService {
             throw new ApiException("Valore non valido", HttpStatus.BAD_REQUEST);
         }
         if (testo.getBytes(StandardCharsets.UTF_8).length > MAX_BYTE) {
-            throw new ApiException("Dati troppo grandi per essere sincronizzati", HttpStatus.PAYLOAD_TOO_LARGE);
+            throw new ApiException("Dati troppo grandi per essere sincronizzati", HttpStatus.PAYLOAD_TOO_LARGE, "DATI_TROPPO_GRANDI");
         }
 
         Instant ora = Instant.now();

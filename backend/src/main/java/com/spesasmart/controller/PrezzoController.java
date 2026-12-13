@@ -54,9 +54,7 @@ public class PrezzoController {
         // Protezione contro l'inserimento massivo di prezzi falsi
         String chiave = "utente-" + utente.getId();
         if (rateLimit.prezziBloccati(chiave)) {
-            throw new ApiException(
-                "Hai inserito troppi prezzi in poco tempo. Riprova tra un'ora.",
-                org.springframework.http.HttpStatus.TOO_MANY_REQUESTS);
+            throw new ApiException("Hai inserito troppi prezzi in poco tempo. Riprova tra un'ora.", org.springframework.http.HttpStatus.TOO_MANY_REQUESTS, "TROPPI_PREZZI");
         }
 
         PrezzoSupermercatoDto risultato = prezzoService.inserisciPrezzo(req, utente);

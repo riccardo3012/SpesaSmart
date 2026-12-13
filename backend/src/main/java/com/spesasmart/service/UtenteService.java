@@ -108,18 +108,16 @@ public class UtenteService implements UserDetailsService {
 
         // Validazione password
         if (!req.getPassword().equals(req.getConfermaPassword())) {
-            throw new ApiException("Le password non coincidono", HttpStatus.BAD_REQUEST);
+            throw new ApiException("Le password non coincidono", HttpStatus.BAD_REQUEST, "PASSWORD_NON_COINCIDONO");
         }
         if (!passwordRobusta(req.getPassword())) {
-            throw new ApiException(
-                "La password deve avere almeno 8 caratteri, una maiuscola, "
-                + "una minuscola e un numero", HttpStatus.BAD_REQUEST);
+            throw new ApiException("La password deve avere almeno 8 caratteri, una maiuscola, "
+                + "una minuscola e un numero", HttpStatus.BAD_REQUEST, "PASSWORD_DEBOLE");
         }
 
         // Email univoca
         if (utenteRepo.existsByEmail(email)) {
-            throw new ApiException(
-                "Esiste già un account con questa email", HttpStatus.CONFLICT);
+            throw new ApiException("Esiste già un account con questa email", HttpStatus.CONFLICT, "EMAIL_GIA_USATA");
         }
 
         // Crea entità
@@ -170,25 +168,25 @@ public class UtenteService implements UserDetailsService {
             authManager.authenticate(
                 new UsernamePasswordAuthenticationToken(email, req.getPassword()));
         } catch (BadCredentialsException e) {
-            throw new ApiException("Email o password errati", HttpStatus.UNAUTHORIZED);
+            throw new ApiException("Email o password errati", HttpStatus.UNAUTHORIZED, "CREDENZIALI_ERRATE");
         } catch (DisabledException e) {
             // Spring Security blocca gli account disattivati prima ancora di
             // verificare la password: senza questo blocco l'errore diventerebbe
             // un 500 invece di una risposta chiara all'utente.
-            throw new ApiException("Account disattivato. Contatta il supporto.", HttpStatus.FORBIDDEN);
+            throw new ApiException("Account disattivato. Contatta il supporto.", HttpStatus.FORBIDDEN, "ACCOUNT_DISATTIVATO");
         } catch (LockedException e) {
-            throw new ApiException("Account bloccato. Contatta il supporto.", HttpStatus.FORBIDDEN);
+            throw new ApiException("Account bloccato. Contatta il supporto.", HttpStatus.FORBIDDEN, "ACCOUNT_BLOCCATO");
         } catch (AuthenticationException e) {
             // Qualsiasi altro problema di autenticazione non deve diventare
             // un errore del server
-            throw new ApiException("Accesso non riuscito", HttpStatus.UNAUTHORIZED);
+            throw new ApiException("Accesso non riuscito", HttpStatus.UNAUTHORIZED, "ACCESSO_NON_RIUSCITO");
         }
 
         Utente utente = utenteRepo.findByEmail(email)
-                .orElseThrow(() -> new ApiException("Utente non trovato", HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new ApiException("Utente non trovato", HttpStatus.NOT_FOUND, "NON_TROVATO"));
 
         if (!utente.isAttivo()) {
-            throw new ApiException("Account disattivato. Contatta il supporto.", HttpStatus.FORBIDDEN);
+            throw new ApiException("Account disattivato. Contatta il supporto.", HttpStatus.FORBIDDEN, "ACCOUNT_DISATTIVATO");
         }
 
         // Aggiorna ultimo accesso
@@ -212,11 +210,11 @@ public class UtenteService implements UserDetailsService {
         // Nel database c'è l'impronta, non il token: si confronta quella
         String impronta = HashToken.di(refreshTokenStr);
         RefreshToken rt = refreshRepo.findByToken(impronta)
-                .orElseThrow(() -> new ApiException("Refresh token non valido", HttpStatus.UNAUTHORIZED));
+                .orElseThrow(() -> new ApiException("Refresh token non valido", HttpStatus.UNAUTHORIZED, "SESSIONE_SCADUTA"));
 
         if (rt.isScaduto()) {
             refreshRepo.delete(rt);
-            throw new ApiException("Refresh token scaduto. Effettua nuovamente il login.", HttpStatus.UNAUTHORIZED);
+            throw new ApiException("Refresh token scaduto. Effettua nuovamente il login.", HttpStatus.UNAUTHORIZED, "SESSIONE_SCADUTA");
         }
 
         // Consumo atomico: è il database a garantire che solo una richiesta
@@ -225,9 +223,7 @@ public class UtenteService implements UserDetailsService {
         // una seconda sessione che invaliderebbe la prima.
         int consumati = refreshRepo.consumaAtomicamente(impronta, Instant.now());
         if (consumati == 0) {
-            throw new ApiException(
-                "Questa sessione è già stata rinnovata. Riprova.",
-                HttpStatus.UNAUTHORIZED);
+            throw new ApiException("Questa sessione è già stata rinnovata. Riprova.", HttpStatus.UNAUTHORIZED, "SESSIONE_GIA_RINNOVATA");
         }
 
         Utente utente = rt.getUtente();
@@ -238,8 +234,7 @@ public class UtenteService implements UserDetailsService {
         // questo controllo impedisce comunque il rientro.
         if (!utente.isAttivo()) {
             refreshRepo.delete(rt);
-            throw new ApiException("Account disattivato. Contatta il supporto.",
-                                   HttpStatus.FORBIDDEN);
+            throw new ApiException("Account disattivato. Contatta il supporto.", HttpStatus.FORBIDDEN, "ACCOUNT_DISATTIVATO");
         }
 
         // Il vecchio token è già stato marcato come consumato sopra:
@@ -300,10 +295,10 @@ public class UtenteService implements UserDetailsService {
 
     public MessageResponse verificaEmail(String token) {
         Utente utente = utenteRepo.findByTokenVerifica(token)
-                .orElseThrow(() -> new ApiException("Token di verifica non valido", HttpStatus.BAD_REQUEST));
+                .orElseThrow(() -> new ApiException("Token di verifica non valido", HttpStatus.BAD_REQUEST, "LINK_NON_VALIDO"));
 
         if (utente.getTokenVerificaScadenza().isBefore(LocalDateTime.now())) {
-            throw new ApiException("Token di verifica scaduto", HttpStatus.BAD_REQUEST);
+            throw new ApiException("Token di verifica scaduto", HttpStatus.BAD_REQUEST, "LINK_SCADUTO");
         }
 
         utente.setEmailVerificata(true);
@@ -387,15 +382,14 @@ public class UtenteService implements UserDetailsService {
 
     public MessageResponse cambioPassword(Utente utente, CambioPassword req) {
         if (!passwordEncoder.matches(req.getVecchiaPassword(), utente.getPassword())) {
-            throw new ApiException("La vecchia password non è corretta", HttpStatus.BAD_REQUEST);
+            throw new ApiException("La vecchia password non è corretta", HttpStatus.BAD_REQUEST, "PASSWORD_ATTUALE_ERRATA");
         }
         if (!req.getNuovaPassword().equals(req.getConfermaPassword())) {
-            throw new ApiException("Le nuove password non coincidono", HttpStatus.BAD_REQUEST);
+            throw new ApiException("Le nuove password non coincidono", HttpStatus.BAD_REQUEST, "PASSWORD_NON_COINCIDONO");
         }
         if (!passwordRobusta(req.getNuovaPassword())) {
-            throw new ApiException(
-                "La password deve avere almeno 8 caratteri, una maiuscola, "
-                + "una minuscola e un numero", HttpStatus.BAD_REQUEST);
+            throw new ApiException("La password deve avere almeno 8 caratteri, una maiuscola, "
+                + "una minuscola e un numero", HttpStatus.BAD_REQUEST, "PASSWORD_DEBOLE");
         }
         utente.setPassword(passwordEncoder.encode(req.getNuovaPassword()));
         // Invalida tutti i refresh token per sicurezza

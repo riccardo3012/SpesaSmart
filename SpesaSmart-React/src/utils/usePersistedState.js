@@ -111,11 +111,13 @@ export function usePersistedState(chiave, valoreIniziale, { sincronizza = null }
     };
     allineaOra();
     window.addEventListener("focus", allineaOra);
+    window.addEventListener("spesasmart:allinea", allineaOra);   // cambio di pagina (App.jsx)
     window.addEventListener("online", allineaOra);
     document.addEventListener("visibilitychange", allineaOra);
     return () => {
       attivo = false;
       window.removeEventListener("focus", allineaOra);
+      window.removeEventListener("spesasmart:allinea", allineaOra);
       window.removeEventListener("online", allineaOra);
       document.removeEventListener("visibilitychange", allineaOra);
     };

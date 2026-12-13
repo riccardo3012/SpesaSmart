@@ -9,13 +9,13 @@ import { voceCucinato } from "../utils/ricette/consumi";
 import { aggiungiIngredientiALista, inLista } from "../utils/ricette/interfaccia";
 import SchedeFrigo from "./SchedeFrigo";
 import DettaglioRicetta from "./DettaglioRicetta";
-import PianoSettimana, { chiavePasto, conPasto, pianoAttivo } from "./PianoSettimana";
+import PianoSettimana, { chiavePasto, conPasto, eFatto, pianoAttivo } from "./PianoSettimana";
 import { MetaRicetta, UsaManca } from "./RicettaParti";
 
 const TEMPI = [20, 40];
 const RICETTA = new Map(RICETTE.map(r => [r.id, r]));
 
-export default function CosaCucino({ frigo, setFrigo, lista, onAggiungiLista, onAggiungiLibero, onRegistra, onVaiFrigo, onBack, conUrgenti = false }) {
+export default function CosaCucino({ frigo, setFrigo, piano, setPiano, lista, onAggiungiLista, onAggiungiLibero, onRegistra, onVaiFrigo, onBack, conUrgenti = false }) {
   const { t } = useLingua();
   const [vegetariana, setVegetariana] = useState(false);
   // "Con ciò che scade": già attivo se si arriva dall'invito della Home,
@@ -26,7 +26,8 @@ export default function CosaCucino({ frigo, setFrigo, lista, onAggiungiLista, on
   const [vista, setVista] = useState("stasera");    // "stasera" | "settimana"
   const [aperta, setAperta] = useState(null);       // { ricettaId, data, pasto } della ricetta aperta (data/pasto se dal piano)
   const [messaggio, setMessaggio] = useState("");
-  const [piano, setPiano] = usePersistedState("ss_piano_pasti", {}, { sincronizza: "piano_pasti" });
+  // Il piano (ss_piano_pasti) sta in App.jsx: così si sincronizza anche
+  // quando questa pagina non è aperta (es. subito dopo il login).
   const [conPranzo, setConPranzo] = usePersistedState("ss_piano_pranzo", false);
   const pasti = conPranzo ? ["pranzo", "cena"] : ["cena"];
   const oggiIso = useOggi();   // si aggiorna da solo a mezzanotte
@@ -75,10 +76,10 @@ export default function CosaCucino({ frigo, setFrigo, lista, onAggiungiLista, on
     // Se il pasto era nel piano (quello da cui la si è aperta, oppure oggi
     // con la stessa ricetta, prima la cena) lo si segna come fatto.
     const dalPiano = aperta?.data ? aperta
-      : ["cena", "pranzo"].map(p => ({ data: oggiIso, pasto: p })).find(x => piano[oggiIso]?.[x.pasto]?.ricettaId === ricetta.id && !piano[oggiIso][x.pasto].fatto);
+      : ["cena", "pranzo"].map(p => ({ data: oggiIso, pasto: p })).find(x => piano[oggiIso]?.[x.pasto]?.ricettaId === ricetta.id && !eFatto(piano[oggiIso][x.pasto]));
     if (dalPiano && piano[dalPiano.data]?.[dalPiano.pasto]) {
       const { data, pasto } = dalPiano;
-      setPiano(prev => prev[data]?.[pasto] ? conPasto(prev, data, pasto, { ...prev[data][pasto], fatto: true }) : prev);
+      setPiano(prev => prev[data]?.[pasto] ? conPasto(prev, data, pasto, { ...prev[data][pasto], fatto: prev[data][pasto].ricettaId }) : prev);
     }
     setAperta(null);
   };

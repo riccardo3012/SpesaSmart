@@ -47,7 +47,7 @@ public class CatalogoService {
     public CategoriaDto categoriaPerCodice(String codice) {
         return categoriaRepo.findByCodice(codice)
                 .map(CategoriaDto::completa)
-                .orElseThrow(() -> new ApiException("Categoria non trovata", HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new ApiException("Categoria non trovata", HttpStatus.NOT_FOUND, "NON_TROVATO"));
     }
 
     /** I prodotti di una categoria. */
@@ -55,7 +55,7 @@ public class CatalogoService {
         return categoriaRepo.findByCodice(codice)
                 .map(cat -> prodottoRepo.findByCategoriaId(cat.getId()).stream()
                         .map(ProdottoDto::fromEntity).toList())
-                .orElseThrow(() -> new ApiException("Categoria non trovata", HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new ApiException("Categoria non trovata", HttpStatus.NOT_FOUND, "NON_TROVATO"));
     }
 
     /** Tutti i prodotti del catalogo. */
@@ -67,21 +67,21 @@ public class CatalogoService {
     public ProdottoDto prodottoPerCodice(String codice) {
         return prodottoRepo.findByCodice(codice)
                 .map(ProdottoDto::fromEntity)
-                .orElseThrow(() -> new ApiException("Prodotto non trovato", HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new ApiException("Prodotto non trovato", HttpStatus.NOT_FOUND, "NON_TROVATO"));
     }
 
     /** Un prodotto per identificativo. */
     public ProdottoDto prodottoPerId(Long id) {
         return prodottoRepo.findById(id)
                 .map(ProdottoDto::fromEntity)
-                .orElseThrow(() -> new ApiException("Prodotto non trovato", HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new ApiException("Prodotto non trovato", HttpStatus.NOT_FOUND, "NON_TROVATO"));
     }
 
     /** Un prodotto dal codice a barre, usato dallo scanner. */
     public ProdottoDto prodottoPerBarcode(String barcode) {
         return prodottoRepo.findByBarcode(barcode)
                 .map(ProdottoDto::fromEntity)
-                .orElseThrow(() -> new ApiException("Nessun prodotto con questo codice", HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new ApiException("Nessun prodotto con questo codice", HttpStatus.NOT_FOUND, "PRODOTTO_NON_TROVATO"));
     }
 
     /** Ricerca per nome. */
